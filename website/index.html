@@ -1,0 +1,555 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Water Station Control</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&display=swap">
+<style>
+/* Layout: header bar, then a trucks column (tanks) beside a station column (status, controls, log). Stacks on phones. */
+:root {
+  --bg: #eaf0f3;
+  --surface: #ffffff;
+  --surface-2: #f3f7f9;
+  --line: #d3dde3;
+  --fg: #0f2230;
+  --muted: #566b78;
+  --water: #1583b8;
+  --water-2: #6cc6ec;
+  --tank-line: #8aa1af;
+  --good: #1b7f55;
+  --warn: #a96a00;
+  --bad: #c0392b;
+  --btn: #0f2230;
+  --btn-fg: #ffffff;
+  --font: "IBM Plex Sans", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --mono: "IBM Plex Mono", ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #0b1820; --surface: #12232e; --surface-2: #0f1e28; --line: #243947;
+    --fg: #e4eef3; --muted: #8ba3b1; --water: #2aa1d8; --water-2: #7fd0f1;
+    --tank-line: #5c7788; --good: #3ec58b; --warn: #e0a23a; --bad: #ef6b5b;
+    --btn: #e4eef3; --btn-fg: #0b1820; color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #0b1820; --surface: #12232e; --surface-2: #0f1e28; --line: #243947;
+  --fg: #e4eef3; --muted: #8ba3b1; --water: #2aa1d8; --water-2: #7fd0f1;
+  --tank-line: #5c7788; --good: #3ec58b; --warn: #e0a23a; --bad: #ef6b5b;
+  --btn: #e4eef3; --btn-fg: #0b1820; color-scheme: dark;
+}
+
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body {
+  margin: 0; background: var(--bg); color: var(--fg); font-family: var(--font); font-size: 15px; line-height: 1.45;
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+  padding-block: 16px 40px;
+}
+.wrap { max-width: 1080px; margin: 0 auto; display: flex; flex-direction: column; gap: 16px; }
+h1, h2, h3, p { margin: 0; }
+button, input { font: inherit; color: inherit; }
+:focus-visible { outline: 2px solid var(--water); outline-offset: 2px; }
+.mono { font-family: var(--mono); font-variant-numeric: tabular-nums; }
+.label { font-size: 11.5px; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); font-weight: 500; }
+
+/* header */
+header { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; justify-content: space-between; }
+.brand { display: flex; align-items: baseline; gap: 10px; min-width: 0; }
+.brand h1 { font-size: 20px; font-weight: 600; letter-spacing: -.01em; }
+.brand span { color: var(--muted); font-size: 13px; }
+.pills { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+.pill { display: inline-flex; align-items: center; gap: 7px; padding: 5px 11px; border: 1px solid var(--line); background: var(--surface); border-radius: 999px; font-size: 13px; }
+.dot { width: 8px; height: 8px; border-radius: 50%; background: var(--muted); flex: none; }
+.dot.good { background: var(--good); } .dot.warn { background: var(--warn); } .dot.bad { background: var(--bad); }
+.ghost { background: transparent; border: 1px solid var(--line); border-radius: 8px; padding: 5px 11px; cursor: pointer; font-size: 13px; color: var(--muted); }
+.ghost:hover { color: var(--fg); border-color: var(--tank-line); }
+
+/* layout */
+main { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); gap: 16px; align-items: start; }
+@media (max-width: 820px) { main { grid-template-columns: minmax(0, 1fr); } }
+.panel { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 18px; min-width: 0; }
+.panel > .head { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; margin-bottom: 14px; }
+.panel h2 { font-size: 15px; font-weight: 600; }
+
+/* trucks */
+#trucks { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 14px; }
+.truck { background: var(--surface-2); border: 1px solid var(--line); border-radius: 10px; padding: 14px; display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.truck .top { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
+.truck .name { font-weight: 600; }
+.truck .age { font-size: 12px; color: var(--muted); }
+.tankrow { display: grid; grid-template-columns: 120px minmax(0, 1fr); align-items: center; gap: 12px; }
+.tankslot { width: 120px; }
+.tank { width: 100%; height: auto; display: block; }
+.tank .frame { fill: var(--surface); stroke: var(--tank-line); stroke-width: 2; }
+.tank .outline { fill: none; stroke: var(--tank-line); stroke-width: 2; }
+.tank .wave-path { fill: var(--water); }
+.tank .sheen { fill: var(--water-2); opacity: .45; }
+.tank .water { transition: transform 1.1s cubic-bezier(.3,.7,.2,1); }
+.tank .wave { animation: wave 3.2s linear infinite; }
+.tank .wave.b { animation-duration: 5s; animation-direction: reverse; }
+@keyframes wave { from { transform: translateX(0); } to { transform: translateX(-60px); } }
+@media (prefers-reduced-motion: reduce) { .tank .wave { animation: none; } .tank .water { transition: none; } }
+.tank .tick { stroke: var(--tank-line); stroke-width: 1.5; }
+.tank text { fill: var(--muted); font-family: var(--mono); font-size: 12px; }
+.reading { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.pct { font-family: var(--mono); font-size: 34px; font-weight: 500; line-height: 1.05; letter-spacing: -.02em; }
+.pct.low { color: var(--bad); } .pct.mid { color: var(--warn); }
+.liters { font-size: 13px; color: var(--muted); }
+.need { font-size: 13px; margin-top: 6px; }
+.btnrow { display: flex; gap: 8px; flex-wrap: wrap; }
+.btn { background: var(--btn); color: var(--btn-fg); border: 0; border-radius: 8px; padding: 9px 14px; font-weight: 500; cursor: pointer; }
+.btn:hover:not(:disabled) { filter: brightness(1.12); }
+.btn:disabled { opacity: .38; cursor: not-allowed; }
+.btn.danger { background: var(--bad); color: #fff; }
+.btn.line { background: transparent; color: var(--fg); border: 1px solid var(--tank-line); }
+.truck details { font-size: 13px; color: var(--muted); }
+.truck summary { cursor: pointer; }
+.manual { display: flex; gap: 8px; margin-top: 8px; align-items: center; flex-wrap: wrap; }
+.manual input { width: 84px; }
+input[type=text], input[type=password], input[type=url], input[type=number] {
+  background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; min-width: 0; color: var(--fg);
+}
+.hint { font-size: 12.5px; color: var(--muted); }
+
+/* station */
+.state { display: flex; align-items: center; gap: 10px; }
+.state .big { font-family: var(--mono); font-size: 26px; font-weight: 500; letter-spacing: .02em; }
+.state .dot { width: 12px; height: 12px; }
+.msg { color: var(--muted); margin-top: 4px; min-height: 1.4em; }
+.bar { height: 10px; background: var(--surface-2); border: 1px solid var(--line); border-radius: 99px; overflow: hidden; margin: 14px 0 6px; }
+.bar > i { display: block; height: 100%; width: 0; background: var(--water); transition: width .5s ease; }
+.progress { display: flex; justify-content: space-between; font-size: 13px; color: var(--muted); }
+.controls { margin-top: 18px; padding-top: 16px; border-top: 1px solid var(--line); display: flex; flex-direction: column; gap: 12px; }
+.pinrow { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.pinrow input { width: 120px; }
+.facts { display: grid; grid-template-columns: auto 1fr; gap: 4px 14px; font-size: 13px; margin-top: 14px; }
+.facts dt { color: var(--muted); } .facts dd { margin: 0; }
+#notice { font-size: 13px; min-height: 1.4em; }
+#notice.err { color: var(--bad); } #notice.ok { color: var(--good); }
+
+/* log */
+#log { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
+#log li { display: grid; grid-template-columns: auto 1fr auto; gap: 4px 12px; padding: 9px 0; border-top: 1px solid var(--line); font-size: 13.5px; align-items: baseline; }
+#log li:first-child { border-top: 0; }
+#log .when { color: var(--muted); font-size: 12px; }
+#log .res.ok { color: var(--good); } #log .res.bad { color: var(--bad); } #log .res.warn { color: var(--warn); }
+.empty { color: var(--muted); font-size: 13.5px; padding: 6px 0; }
+
+/* connect screen */
+#connect { max-width: 520px; margin: 6vh auto 0; display: flex; flex-direction: column; gap: 14px; }
+#connect h1 { font-size: 24px; letter-spacing: -.01em; }
+#connect label { display: flex; flex-direction: column; gap: 5px; font-size: 13px; color: var(--muted); }
+#connect input { width: 100%; color: var(--fg); }
+.demo-tag { display: none; padding: 5px 11px; border-radius: 999px; background: var(--warn); color: #fff; font-size: 12px; font-weight: 600; letter-spacing: .06em; }
+body.demo .demo-tag { display: inline-block; }
+.brand .demo-tag { color: #fff; }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<section id="connect" hidden>
+  <h1>Water Station Control</h1>
+  <p>See the truck tanks and run the water station from any internet connection. Paste the address of your Firebase Realtime Database to connect.</p>
+  <form id="connectForm" class="panel" style="display:flex;flex-direction:column;gap:14px">
+    <label for="dbUrl">Database URL
+      <input id="dbUrl" type="url" placeholder="https://your-project-default-rtdb.firebaseio.com" autocomplete="off" spellcheck="false">
+    </label>
+    <label for="dbAuth">Access token <span class="hint">(optional, only if your database rules need one)</span>
+      <input id="dbAuth" type="password" autocomplete="off">
+    </label>
+    <div class="btnrow">
+      <button class="btn" type="submit">Connect</button>
+      <button class="btn line" type="button" id="demoBtn">Try demo (no hardware)</button>
+    </div>
+    <p id="connectErr" class="hint" style="color:var(--bad)" hidden></p>
+  </form>
+  <p class="hint">The address is saved in this browser only. Setup steps are in the README.</p>
+</section>
+
+<div id="app" hidden>
+  <header>
+    <div class="brand"><h1>Water Station</h1><span id="where" class="mono"></span><span class="demo-tag">DEMO</span></div>
+    <div class="pills">
+      <span class="pill"><i class="dot" id="cloudDot"></i><span id="cloudTxt">Connecting</span></span>
+      <span class="pill"><i class="dot" id="stnDot"></i><span id="stnTxt">Station</span></span>
+      <button class="ghost" id="settingsBtn" type="button">Disconnect</button>
+    </div>
+  </header>
+
+  <main>
+    <section class="panel">
+      <div class="head"><h2>Truck tanks</h2><span class="hint">Live, updates every 2 seconds</span></div>
+      <div id="trucks"></div>
+      <p class="empty" id="noTrucks" hidden>No trucks found yet. They appear after the station connects for the first time.</p>
+    </section>
+
+    <div style="display:flex;flex-direction:column;gap:16px;min-width:0">
+      <section class="panel">
+        <div class="head"><h2>Station</h2><span class="hint mono" id="seen"></span></div>
+        <div class="state"><i class="dot" id="stateDot"></i><span class="big" id="stateName">--</span></div>
+        <p class="msg" id="stateMsg"></p>
+        <div class="bar"><i id="barFill"></i></div>
+        <div class="progress mono"><span id="progGiven">0.00 L</span><span id="progTarget">of 0.00 L</span></div>
+
+        <div class="controls">
+          <div class="pinrow">
+            <label class="label" for="pin">Control PIN</label>
+            <input id="pin" type="password" inputmode="numeric" autocomplete="off" placeholder="PIN">
+            <span class="hint">Needed to start a refill or drain.</span>
+          </div>
+          <div class="btnrow">
+            <button class="btn danger" id="stopBtn" type="button">Stop now</button>
+            <button class="btn line" id="drainBtn" type="button">Drain cup</button>
+          </div>
+          <p id="notice" role="status"></p>
+        </div>
+
+        <dl class="facts">
+          <dt>Cup size</dt><dd class="mono" id="fCup">--</dd>
+          <dt>Wi-Fi signal</dt><dd class="mono" id="fRssi">--</dd>
+          <dt>Last card scan</dt><dd id="fLast">--</dd>
+        </dl>
+      </section>
+
+      <section class="panel">
+        <div class="head"><h2>Recent refills</h2></div>
+        <ul id="log"></ul>
+        <p class="empty" id="noLog">No refills recorded yet.</p>
+      </section>
+    </div>
+  </main>
+</div>
+</div>
+
+<script>
+/* ============================================================
+   Data layout in Firebase (shared with water_station_cloud.ino)
+   /station/status   written by ESP32: state, message, truck, givenL, targetL, cupL, rssi, lastScan, lastSeen
+   /station/command  written by this site: id, action (refill|stop|drain), truck, pin
+   /trucks/<key>     name, capacityL, level (percent), levelUpdated   (truck ESP32 or this site writes level)
+   /log/<pushId>     t, truck, givenL, result, source, msg
+   ============================================================ */
+const LS_KEY = 'waterStation.cfg.v1';
+const POLL_MS = 2000;
+const $ = (id) => document.getElementById(id);
+
+/* ---------- storage helpers ---------- */
+function loadCfg() { try { return JSON.parse(localStorage.getItem(LS_KEY)) || null; } catch (e) { return null; } }
+function saveCfg(c) { try { localStorage.setItem(LS_KEY, JSON.stringify(c)); } catch (e) {} }
+function clearCfg() { try { localStorage.removeItem(LS_KEY); } catch (e) {} }
+
+/* ---------- Firebase backend (REST) ---------- */
+function makeFirebase(baseUrl, auth) {
+  const base = baseUrl.replace(/\/+$/, '');
+  function url(path, params) {
+    const u = new URL(base + path + '.json');
+    if (auth) u.searchParams.set('auth', auth);
+    if (params) for (const k in params) u.searchParams.set(k, params[k]);
+    return u.toString();
+  }
+  async function req(path, method, body, params) {
+    const r = await fetch(url(path, params), {
+      method, headers: body === undefined ? {} : { 'Content-Type': 'application/json' },
+      body: body === undefined ? undefined : JSON.stringify(body), cache: 'no-store'
+    });
+    if (!r.ok) throw new Error('HTTP ' + r.status);
+    return r.json();
+  }
+  return {
+    async readAll() {
+      const [station, trucks, log] = await Promise.all([
+        req('/station', 'GET'),
+        req('/trucks', 'GET'),
+        req('/log', 'GET', undefined, { orderBy: '"$key"', limitToLast: '8' })
+      ]);
+      return { station: station || {}, trucks: trucks || {}, log: log || {} };
+    },
+    sendCommand(cmd) { return req('/station/command', 'PUT', cmd); },
+    setLevel(key, pct) { return req('/trucks/' + encodeURIComponent(key), 'PATCH', { level: pct, levelUpdated: Date.now() }); },
+    ping() { return req('/station/status', 'GET'); }
+  };
+}
+
+/* ---------- Demo backend (simulated station, nothing leaves the browser) ---------- */
+function makeDemo() {
+  const trucks = {
+    T1: { name: 'TRUCK 1', capacityL: 1.0, level: 20, levelUpdated: Date.now() - 4000 },
+    T2: { name: 'TRUCK 2', capacityL: 0.5, level: 62, levelUpdated: Date.now() - 9000 }
+  };
+  const status = { state: 'ready', message: 'Scan truck card', truck: '', givenL: 0, targetL: 0, cupL: 1.0, rssi: -57, lastScan: '', lastSeen: Date.now() };
+  const log = {};
+  let job = null, seq = 0;
+  function addLog(truck, givenL, result, msg) { log['L' + String(++seq).padStart(4, '0')] = { t: Date.now(), truck, givenL, result, source: 'remote', msg }; }
+  setInterval(() => {
+    status.lastSeen = Date.now();
+    if (!job) return;
+    const now = Date.now();
+    if (job.phase === 'filling') {
+      status.givenL = Math.min(job.target, status.givenL + job.target / 40);
+      if (status.givenL >= job.target - 1e-6) { job.phase = 'draining'; job.t0 = now; status.state = 'draining'; status.message = 'Releasing into the truck tank'; }
+    } else if (job.phase === 'draining' && now - job.t0 > 4000) {
+      const tk = trucks[job.key]; tk.level = Math.min(100, tk.level + status.givenL / tk.capacityL * 100); tk.levelUpdated = now;
+      addLog(tk.name, status.givenL, 'ok', ''); status.state = 'done'; status.message = 'Delivered ' + status.givenL.toFixed(2) + ' L'; job.phase = 'done'; job.t0 = now;
+    } else if (job.phase === 'done' && now - job.t0 > 3000) { job = null; status.state = 'ready'; status.message = 'Scan truck card'; status.givenL = 0; status.targetL = 0; status.truck = ''; }
+  }, 200);
+  return {
+    async readAll() { return JSON.parse(JSON.stringify({ station: { status }, trucks, log })); },
+    async sendCommand(c) {
+      if (c.action === 'stop') {
+        if (job && job.phase === 'filling') { addLog(status.truck, status.givenL, 'stopped', 'Stopped from website'); }
+        job = null; status.state = 'ready'; status.message = 'Stopped'; return;
+      }
+      if (job) return;
+      if (c.action === 'drain') { job = { phase: 'draining', t0: Date.now(), key: null }; status.state = 'draining'; status.message = 'Draining the cup'; status.truck = ''; return; }
+      const tk = trucks[c.truck]; if (!tk) return;
+      const need = tk.capacityL * (100 - tk.level) / 100;
+      if (need < 0.02) { status.state = 'full'; status.message = tk.name + ' is already full'; setTimeout(() => { if (!job) { status.state = 'ready'; status.message = 'Scan truck card'; } }, 3000); return; }
+      job = { phase: 'filling', key: c.truck, target: Math.min(need, status.cupL) };
+      status.state = 'filling'; status.truck = tk.name; status.targetL = job.target; status.givenL = 0; status.message = 'Filling the dosing cup';
+    },
+    async setLevel(key, pct) { trucks[key].level = pct; trucks[key].levelUpdated = Date.now(); },
+    async ping() { return status; }
+  };
+}
+
+/* ---------- app state ---------- */
+let backend = null, cfg = null, pollTimer = null, fastUntil = 0, failures = 0;
+let lastSeenValue = null, lastSeenLocal = 0, data = { station: {}, trucks: {}, log: {} }, online = false;
+
+const STATE_STYLE = {
+  ready: ['READY', 'good'], filling: ['FILLING', 'warn'], draining: ['DRAINING', 'warn'], done: ['DONE', 'good'],
+  full: ['TRUCK FULL', 'good'], error: ['ERROR', 'bad'], unregistered: ['UNKNOWN CARD', 'bad'], starting: ['STARTING', 'warn'], busy: ['BUSY', 'warn']
+};
+const BUSY_STATES = ['filling', 'draining', 'starting', 'busy'];
+
+function ago(ts) {
+  if (!ts) return 'never';
+  const s = Math.max(0, Math.round((Date.now() - ts) / 1000));
+  if (s < 5) return 'just now';
+  if (s < 60) return s + ' s ago';
+  if (s < 3600) return Math.round(s / 60) + ' min ago';
+  if (s < 86400) return Math.round(s / 3600) + ' h ago';
+  return Math.round(s / 86400) + ' d ago';
+}
+const fmtL = (n) => (Number(n) || 0).toFixed(2) + ' L';
+function setNotice(text, kind) { const n = $('notice'); n.textContent = text || ''; n.className = kind || ''; }
+
+/* ---------- tank drawing ---------- */
+const NS = 'http://www.w3.org/2000/svg';
+function el(tag, attrs, parent) { const e = document.createElementNS(NS, tag); for (const k in attrs) e.setAttribute(k, attrs[k]); if (parent) parent.appendChild(e); return e; }
+const TANK_TOP = 10, TANK_H = 180;
+function buildTank(uid) {
+  const svg = el('svg', { viewBox: '0 0 150 200', class: 'tank', role: 'img' });
+  const defs = el('defs', {}, svg);
+  const cp = el('clipPath', { id: 'clip-' + uid }, defs);
+  el('rect', { x: 10, y: TANK_TOP, width: 80, height: TANK_H, rx: 14 }, cp);
+  el('rect', { class: 'frame', x: 10, y: TANK_TOP, width: 80, height: TANK_H, rx: 14 }, svg);
+  const clipped = el('g', { 'clip-path': 'url(#clip-' + uid + ')' }, svg);
+  const water = el('g', { class: 'water' }, clipped);
+  const waveB = el('g', { class: 'wave b' }, water);
+  el('path', { class: 'sheen', d: 'M-30 6 Q-15 -1 0 6 T30 6 T60 6 T90 6 T120 6 T150 6 T180 6 T210 6 T240 6 V220 H-30 Z' }, waveB);
+  const waveA = el('g', { class: 'wave' }, water);
+  el('path', { class: 'wave-path', d: 'M-30 4 Q-15 -2 0 4 T30 4 T60 4 T90 4 T120 4 T150 4 T180 4 T210 4 T240 4 V220 H-30 Z' }, waveA);
+  el('rect', { class: 'outline', x: 10, y: TANK_TOP, width: 80, height: TANK_H, rx: 14 }, svg);
+  const labels = [];
+  [0, 25, 50, 75, 100].forEach((p) => {
+    const y = TANK_TOP + TANK_H * (1 - p / 100);
+    el('line', { class: 'tick', x1: 90, x2: 97, y1: y, y2: y }, svg);
+    const t = el('text', { x: 101, y: y + 3 }, svg); labels.push(t);
+  });
+  return { svg, water, labels };
+}
+function updateTank(t, pct, cap) {
+  const p = Math.max(0, Math.min(100, pct)) / 100;
+  t.water.style.transform = 'translateY(' + (TANK_TOP + TANK_H * (1 - p)) + 'px)';
+  [0, 25, 50, 75, 100].forEach((v, i) => { t.labels[i].textContent = parseFloat((cap * v / 100).toFixed(2)) + 'L'; });
+}
+
+/* ---------- trucks render ---------- */
+const cards = {};
+function makeCard(key) {
+  const root = document.createElement('div'); root.className = 'truck';
+  root.innerHTML =
+    '<div class="top"><span class="name"></span><span class="age"></span></div>' +
+    '<div class="tankrow"><div class="tankslot"></div><div class="reading"><span class="pct mono"></span><span class="liters mono"></span><span class="need"></span></div></div>' +
+    '<div class="btnrow"><button class="btn refill" type="button">Refill this truck</button></div>' +
+    '<details><summary>Set level by hand (testing)</summary><div class="manual"><input type="number" min="0" max="100" step="1" aria-label="Level percent"><button class="btn line setlvl" type="button">Set %</button></div>' +
+    '<p class="hint" style="margin-top:6px">Only for testing. When the truck sends its own level, this gets overwritten.</p></details>';
+  const tank = buildTank(key.replace(/[^a-zA-Z0-9]/g, '') + Math.floor(Math.random() * 1e5));
+  root.querySelector('.tankslot').appendChild(tank.svg);
+  const c = { root, tank,
+    name: root.querySelector('.name'), age: root.querySelector('.age'), pct: root.querySelector('.pct'),
+    liters: root.querySelector('.liters'), need: root.querySelector('.need'),
+    refill: root.querySelector('.refill'), input: root.querySelector('input'), setBtn: root.querySelector('.setlvl') };
+  c.refill.addEventListener('click', () => sendRefill(key));
+  c.setBtn.addEventListener('click', async () => {
+    const v = parseFloat(c.input.value);
+    if (!(v >= 0 && v <= 100)) { setNotice('Enter a level between 0 and 100.', 'err'); return; }
+    try { await backend.setLevel(key, v); setNotice('Level updated.', 'ok'); refresh(); } catch (e) { setNotice('Could not update the level: ' + e.message, 'err'); }
+  });
+  $('trucks').appendChild(root);
+  return c;
+}
+function renderTrucks() {
+  const keys = Object.keys(data.trucks).sort();
+  $('noTrucks').hidden = keys.length > 0;
+  const st = data.station.status || {};
+  const cup = Number(st.cupL) || 1;
+  keys.forEach((key) => {
+    const tk = data.trucks[key] || {};
+    const c = cards[key] || (cards[key] = makeCard(key));
+    const cap = Number(tk.capacityL) || 1;
+    const lvl = Number(tk.level); const known = !isNaN(lvl);
+    const pct = known ? lvl : 0;
+    c.name.textContent = tk.name || key;
+    c.age.textContent = known ? 'updated ' + ago(tk.levelUpdated) : 'no reading yet';
+    c.pct.textContent = known ? Math.round(pct) + '%' : '--';
+    c.pct.className = 'pct mono' + (known && pct < 15 ? ' low' : known && pct < 35 ? ' mid' : '');
+    c.liters.textContent = known ? fmtL(cap * pct / 100) + ' of ' + fmtL(cap) : 'capacity ' + fmtL(cap);
+    const need = known ? cap * (100 - pct) / 100 : 0;
+    if (!known) c.need.textContent = '';
+    else if (need < 0.02) c.need.textContent = 'Full, no refill needed';
+    else { const rounds = Math.ceil(need / cup - 1e-9); c.need.textContent = 'Needs ' + fmtL(need) + (rounds > 1 ? ' (' + rounds + ' rounds of ' + fmtL(cup) + ')' : ''); }
+    updateTank(c.tank, pct, cap);
+    c.refill.disabled = !canControl() || !known;
+  });
+  Object.keys(cards).forEach((k) => { if (!(k in data.trucks)) { cards[k].root.remove(); delete cards[k]; } });
+}
+
+/* ---------- station render ---------- */
+function canControl() {
+  const st = data.station.status || {};
+  return online && !BUSY_STATES.includes(st.state);
+}
+function renderStation() {
+  const st = data.station.status || {};
+  const [label, tone] = STATE_STYLE[st.state] || [(st.state || '--').toUpperCase(), ''];
+  const effTone = online ? tone : '';
+  $('stateName').textContent = online ? label : 'OFFLINE';
+  $('stateDot').className = 'dot ' + (online ? effTone : 'bad');
+  $('stateMsg').textContent = online ? (st.message || '') : 'The station is not sending data. Check its power and Wi-Fi.';
+  const target = Number(st.targetL) || 0, given = Number(st.givenL) || 0;
+  $('barFill').style.width = (target > 0 ? Math.min(100, given / target * 100) : 0) + '%';
+  $('progGiven').textContent = fmtL(given);
+  $('progTarget').textContent = 'of ' + fmtL(target);
+  $('fCup').textContent = st.cupL ? fmtL(st.cupL) : '--';
+  $('fRssi').textContent = st.rssi ? st.rssi + ' dBm' : '--';
+  $('fLast').textContent = st.lastScan || '--';
+  $('seen').textContent = st.lastSeen ? 'seen ' + ago(st.lastSeen) : '';
+  $('stopBtn').disabled = !online;
+  $('drainBtn').disabled = !canControl();
+  $('stnDot').className = 'dot ' + (online ? 'good' : 'bad');
+  $('stnTxt').textContent = online ? 'Station online' : 'Station offline';
+}
+function renderLog() {
+  const ul = $('log'); ul.textContent = '';
+  const keys = Object.keys(data.log).sort().reverse();
+  $('noLog').hidden = keys.length > 0;
+  keys.forEach((k) => {
+    const e = data.log[k] || {};
+    const li = document.createElement('li');
+    const when = document.createElement('span'); when.className = 'when mono'; when.textContent = ago(e.t);
+    const what = document.createElement('span'); what.textContent = (e.truck || 'Truck') + ' · ' + fmtL(e.givenL);
+    const res = document.createElement('span');
+    const r = e.result || 'ok';
+    res.className = 'res ' + (r === 'ok' ? 'ok' : r === 'stopped' ? 'warn' : 'bad');
+    res.textContent = r === 'ok' ? 'Delivered' : r === 'stopped' ? 'Stopped' : (e.msg || 'Failed');
+    li.append(when, what, res); ul.appendChild(li);
+  });
+}
+
+/* ---------- commands ---------- */
+function getPin() { return $('pin').value.trim(); }
+async function send(cmd, okText) {
+  try {
+    await backend.sendCommand(Object.assign({ id: Date.now() + '-' + Math.floor(Math.random() * 1000) }, cmd));
+    setNotice(okText, 'ok'); fastUntil = Date.now() + 8000; refresh();
+  } catch (e) { setNotice('Could not reach the cloud: ' + e.message, 'err'); }
+}
+function sendRefill(key) {
+  const pin = getPin();
+  if (!pin) { setNotice('Enter the control PIN first.', 'err'); $('pin').focus(); return; }
+  const name = (data.trucks[key] || {}).name || key;
+  send({ action: 'refill', truck: key, pin }, 'Refill for ' + name + ' sent. Waiting for the station.');
+}
+
+/* ---------- polling ---------- */
+async function refresh() {
+  if (!backend) return;
+  try {
+    const d = await backend.readAll();
+    failures = 0; data = d;
+    const seen = (d.station.status || {}).lastSeen;
+    if (seen !== lastSeenValue) {
+      const first = lastSeenValue === null;
+      lastSeenValue = seen;
+      /* first look: trust the heartbeat's own age; afterwards: trust "it changed just now" (immune to clock differences) */
+      lastSeenLocal = first ? (seen && Math.abs(Date.now() - seen) < 60000 ? Date.now() : 0) : Date.now();
+    }
+    online = !!seen && (Date.now() - lastSeenLocal < 15000);
+    $('cloudDot').className = 'dot good'; $('cloudTxt').textContent = 'Cloud connected';
+    renderTrucks(); renderStation(); renderLog();
+  } catch (e) {
+    failures++; online = false;
+    $('cloudDot').className = 'dot bad'; $('cloudTxt').textContent = 'Cloud unreachable';
+    renderStation();
+  }
+}
+function schedule() {
+  clearTimeout(pollTimer);
+  const delay = Date.now() < fastUntil ? 700 : POLL_MS;
+  pollTimer = setTimeout(async () => { if (!document.hidden) await refresh(); schedule(); }, delay);
+}
+document.addEventListener('visibilitychange', () => { if (!document.hidden && backend) refresh(); });
+
+/* ---------- screens ---------- */
+function start(c) {
+  cfg = c; document.body.classList.toggle('demo', !!c.demo);
+  backend = c.demo ? makeDemo() : makeFirebase(c.dbUrl, c.auth);
+  $('where').textContent = c.demo ? 'simulated station' : new URL(c.dbUrl).host;
+  $('connect').hidden = true; $('app').hidden = false;
+  try { $('pin').value = sessionStorage.getItem('ws.pin') || ''; } catch (e) {}
+  refresh(); schedule();
+}
+function showConnect() {
+  clearTimeout(pollTimer); backend = null;
+  Object.keys(cards).forEach((k) => { cards[k].root.remove(); delete cards[k]; });
+  $('app').hidden = true; $('connect').hidden = false; document.body.classList.remove('demo');
+  const c = loadCfg(); if (c && !c.demo) { $('dbUrl').value = c.dbUrl || ''; $('dbAuth').value = c.auth || ''; }
+}
+$('connectForm').addEventListener('submit', async (ev) => {
+  ev.preventDefault();
+  const err = $('connectErr'); err.hidden = true;
+  let u = $('dbUrl').value.trim();
+  if (!/^https:\/\/.+/.test(u)) { err.textContent = 'The address must start with https://'; err.hidden = false; return; }
+  const c = { dbUrl: u.replace(/\/+$/, ''), auth: $('dbAuth').value.trim() };
+  try { await makeFirebase(c.dbUrl, c.auth).ping(); }
+  catch (e) { err.textContent = 'Could not read that database (' + e.message + '). Check the address and that the database rules allow access.'; err.hidden = false; return; }
+  saveCfg(c); start(c);
+});
+$('demoBtn').addEventListener('click', () => start({ demo: true }));
+$('settingsBtn').addEventListener('click', () => { clearCfg(); showConnect(); });
+$('pin').addEventListener('input', () => { try { sessionStorage.setItem('ws.pin', $('pin').value); } catch (e) {} });
+$('stopBtn').addEventListener('click', () => send({ action: 'stop' }, 'Stop sent.'));
+$('drainBtn').addEventListener('click', () => {
+  const pin = getPin();
+  if (!pin) { setNotice('Enter the control PIN first.', 'err'); $('pin').focus(); return; }
+  send({ action: 'drain', pin }, 'Drain sent. Waiting for the station.');
+});
+
+/* tick the "x ago" labels between polls */
+setInterval(() => { if (backend && !document.hidden) { renderStation(); Object.keys(cards).forEach((k) => { const tk = data.trucks[k]; if (tk && tk.levelUpdated) cards[k].age.textContent = 'updated ' + ago(tk.levelUpdated); }); } }, 5000);
+
+(function boot() {
+  const c = loadCfg();
+  if (c && c.dbUrl) start(c); else showConnect();
+})();
+</script>
+</body>
+</html>
