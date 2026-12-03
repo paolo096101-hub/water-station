@@ -246,7 +246,7 @@ a, .linkbtn { color: var(--water); cursor: pointer; background: none; border: 0;
 
     <form id="regForm" novalidate hidden>
       <h2 style="font-size:16px">Register a new operator</h2>
-      <p class="hint">Use your Gmail address. We email you a verification link, and the account is created only after you open it.</p>
+      <p class="hint">Use your Gmail address. We email you a verification link. After you verify it, an admin must approve your account before you can sign in.</p>
       <label for="rgName">Full name<input id="rgName" type="text" autocomplete="name" placeholder="Juan Dela Cruz"></label>
       <label for="rgEmail">Gmail address<input id="rgEmail" type="email" autocomplete="email" inputmode="email" placeholder="name@gmail.com"></label>
       <label for="rgPass">Choose a password <span class="hint">(at least 8 characters)</span><input id="rgPass" type="password" autocomplete="new-password"></label>
@@ -363,7 +363,7 @@ a, .linkbtn { color: var(--water); cursor: pointer; background: none; border: 0;
    /station/command  written by this site: id, action (refill|stop|drain), truck, pin
    /trucks/<key>     name, capacityL, level (percent), levelUpdated   (truck ESP32 or this site writes level)
    /log/<pushId>     t, truck, givenL, result, source, msg
-   /users/<uid>      name, email, role (operator|admin), status (active|disabled), emailVerified, createdAt
+   /users/<uid>      name, email, role (operator|admin), status (pending|active|disabled), emailVerified, createdAt
    /audit/<pushId>   t, uid, name, role (admin|operator|station), action, detail, ok   (append-only)
    ============================================================ */
 const LS_KEY = 'waterStation.cfg.v1';
@@ -443,7 +443,7 @@ async function makeFirebaseAuth(cfg) {
   }
   const first = new Promise((res) => { const un = fa.onAuthStateChanged((u) => { un(); res(u); }); });
   return {
-    async restore() { const u = await first; return u && u.emailVerified ? { uid: u.uid } : null; },
+    async restore() { const u = await first; return u ? { uid: u.uid } : null; },
     async token() { const u = fa.currentUser; return u ? u.getIdToken() : null; },
     async signInEmail(email, pw) {
       const r = await fa.signInWithEmailAndPassword(email, pw);
@@ -796,12 +796,12 @@ document.addEventListener('visibilitychange', () => { if (!document.hidden && ba
 const ACTION_LABEL = {
   login: 'Signed in', logout: 'Signed out', auto_logout: 'Signed out (idle)', register: 'Registered, email verified', password_reset: 'Password reset',
   cmd_refill: 'Refill requested', cmd_drain: 'Drain requested', cmd_stop: 'Stop requested', set_level: 'Level set by hand',
-  user_disable: 'Account disabled', user_enable: 'Account enabled', role_change: 'Role changed',
+  user_approve: 'Account approved', user_reject: 'Account rejected', user_disable: 'Account disabled', user_enable: 'Account enabled', role_change: 'Role changed',
   remote_refill: 'Station: refill command', remote_drain: 'Station: drain command', remote_stop: 'Station: stop command',
   rfid_refill: 'Card refill', remote_refill_result: 'Remote refill result', station_online: 'Station came online'
 };
 const GROUPS = {
-  access: (e) => ['login', 'logout', 'auto_logout', 'register', 'password_reset'].includes(e.action),
+  access: (e) => ['login', 'logout', 'auto_logout', 'register', 'password_reset'].includes(e.action) || e.action === 'user_approve' || e.action === 'user_reject',
   cmd: (e) => /^cmd_/.test(e.action) || e.action === 'set_level',
   station: (e) => e.role === 'station',
   admin: (e) => /^user_/.test(e.action) || e.action === 'role_change',
@@ -846,14 +846,15 @@ function renderAudit() {
 }
 function renderUsers() {
   const ul = $('userList'); ul.textContent = '';
-  const ids = Object.keys(userRows).sort((a, b) => (userRows[a].createdAt || 0) - (userRows[b].createdAt || 0));
+  const ids = Object.keys(userRows).sort((a, b) => ((userRows[b].status === 'pending') - (userRows[a].status === 'pending')) || ((userRows[a].createdAt || 0) - (userRows[b].createdAt || 0)));
   $('noUsers').hidden = ids.length > 0;
   ids.forEach((uid) => {
     const u = userRows[uid], li = document.createElement('li');
     const info = document.createElement('div');
     const nm = document.createElement('div'); nm.textContent = u.name || '(no name)'; nm.style.fontWeight = '600'; nm.style.marginRight = '8px';
     nm.append(' ', badge(u.role === 'admin' ? 'admin' : 'operator', u.role === 'admin' ? 'admin' : ''));
-    if (u.status !== 'active') nm.append(' ', badge('disabled', 'off'));
+    if (u.status === 'pending') nm.append(' ', badge('waiting for approval', 'admin'));
+    else if (u.status !== 'active') nm.append(' ', badge('disabled', 'off'));
     const sub = document.createElement('div'); sub.className = 'sub';
     sub.textContent = (u.email ? u.email + (u.emailVerified ? ' (verified)' : '') : (u.phone || '')) + (u.createdAt ? ' · registered ' + ago(u.createdAt) : '');
     info.append(nm, sub);
@@ -861,15 +862,18 @@ function renderUsers() {
     if (uid === me.uid) { const y = document.createElement('span'); y.className = 'hint'; y.textContent = 'This is you'; acts.append(y); }
     else {
       const mk = (label, fn) => { const bt = document.createElement('button'); bt.className = 'btn line sm'; bt.type = 'button'; bt.textContent = label; bt.addEventListener('click', fn); acts.append(bt); };
+      if (u.status === 'pending') { mk('Approve', () => changeUser(uid, { status: 'active' }, 'user_approve')); mk('Reject', () => changeUser(uid, { status: 'disabled' }, 'user_reject')); }
+      else {
       mk(u.status === 'active' ? 'Disable' : 'Enable', () => changeUser(uid, u.status === 'active' ? { status: 'disabled' } : { status: 'active' }, u.status === 'active' ? 'user_disable' : 'user_enable'));
       mk(u.role === 'admin' ? 'Make operator' : 'Make admin', () => changeUser(uid, { role: u.role === 'admin' ? 'operator' : 'admin' }, 'role_change'));
+      }
     }
     li.append(info, acts); ul.appendChild(li);
   });
 }
 async function changeUser(uid, patch, action) {
   const u = userRows[uid]; const who = (u.name || uid) + (u.email ? ' (' + u.email + ')' : '');
-  const msg = action === 'role_change' ? 'Make ' + who + ' an ' + patch.role + '?' : (patch.status === 'disabled' ? 'Disable ' + who + '? They will be signed out and cannot sign in again until you enable them.' : 'Enable ' + who + '?');
+  const msg = action === 'user_approve' ? 'Approve ' + who + '? They can sign in right away.' : action === 'user_reject' ? 'Reject ' + who + '? They will not be able to sign in.' : action === 'role_change' ? 'Make ' + who + ' an ' + patch.role + '?' : (patch.status === 'disabled' ? 'Disable ' + who + '? They will be signed out and cannot sign in again until you enable them.' : 'Enable ' + who + '?');
   if (!window.confirm(msg)) return;
   try {
     await backend.patchUser(uid, patch);
@@ -898,6 +902,7 @@ $('aExport').addEventListener('click', () => {
 async function enterApp(uid, expectedRole, interactive) {
   const p = await backend.getUser(uid);
   if (!p) throw new Error('NOPROFILE');
+  if (p.status === 'pending') throw new Error('PENDING');
   if (p.status !== 'active') throw new Error('DISABLED');
   if (expectedRole && p.role !== expectedRole) throw new Error(p.role === 'admin' ? 'WRONGTAB_ADMIN' : 'WRONGTAB_OP');
   me = Object.assign({}, p, { uid });
@@ -965,6 +970,7 @@ const AUTH_MSG = {
 function authError(e) {
   const m = String((e && e.message) || '');
   if (m === 'NOPROFILE') return 'No AquaDock account for this login. New operators register first.';
+  if (m === 'PENDING') return 'Your email is verified, but an admin has not approved your account yet. Try again after an admin approves it.';
   if (m === 'DISABLED') return 'This account is disabled. Ask an administrator to enable it.';
   if (m === 'WRONGTAB_ADMIN') return 'This is an admin account. Use the Admin tab.';
   if (m === 'WRONGTAB_OP') return 'This is an operator account. Use the Operator tab.';
@@ -976,11 +982,14 @@ function busy(btn, on, label) { btn.disabled = on; if (label) btn.textContent = 
 /* Create the operator profile once the e-mail is proven. Used after the link is opened. */
 async function finishRegistration(u, name) {
   const existing = await backend.getUser(u.uid);
-  if (!existing) await backend.createUser(u.uid, { name: name || u.name || u.email, email: u.email, role: 'operator', status: 'active', emailVerified: true, createdAt: STAMP });
+  if (!existing) await backend.createUser(u.uid, { name: name || u.name || u.email, email: u.email, role: 'operator', status: 'pending', emailVerified: true, createdAt: STAMP });
+  const st = existing ? existing.status : 'pending';
+  if (st === 'pending') {
+    try { await auth.signOut(); } catch (x) {}
+    flow = null; showLogin('Email verified. An admin must approve your account before you can sign in. Ask your admin, then sign in here.'); return;
+  }
   roleTab = 'operator'; me = null;
-  await enterApp(u.uid, existing ? existing.role : 'operator', false);
-  if (!existing) await audit('register', 'New operator ' + (name || u.name || u.email) + ' (' + u.email + '), email verified by link');
-  await audit('login', existing ? 'Signed in' : 'Signed in after registering');
+  await enterApp(u.uid, existing.role, true);
 }
 function showVerifyWait(email) {
   $('codeSent').textContent = 'We sent a verification link to ' + email + '.';
@@ -996,7 +1005,11 @@ $('signinForm').addEventListener('submit', async (ev) => {
   const btn = $('siBtn'); busy(btn, true, { on: 'Signing in...', off: 'Sign in' });
   try {
     const r = await auth.signInEmail(email, pw);
-    if (!r.verified) { flow = { type: 'register', email: r.email, name: r.name }; showVerifyWait(r.email); $('cdErr').textContent = 'This email is not verified yet. Open the link we sent, or send it again.'; return; }
+    if (!r.verified) {
+      /* An account added by hand in the Firebase console and given an active profile in the database is trusted without the email link. */
+      let pf = null; try { pf = await backend.getUser(r.uid); } catch (x) {}
+      if (pf && pf.status === 'active') { await enterApp(r.uid, roleTab, true); return; }
+      flow = { type: 'register', email: r.email, name: r.name }; showVerifyWait(r.email); $('cdErr').textContent = 'This email is not verified yet. Open the link we sent, or send it again.'; return; }
     const prof = await backend.getUser(r.uid);
     if (!prof) await finishRegistration(r, r.name); else await enterApp(r.uid, roleTab, true);
   }
