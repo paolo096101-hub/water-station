@@ -865,7 +865,7 @@ function renderUsers() {
       if (u.status === 'pending') { mk('Approve', () => changeUser(uid, { status: 'active' }, 'user_approve')); mk('Reject', () => changeUser(uid, { status: 'disabled' }, 'user_reject')); }
       else {
       mk(u.status === 'active' ? 'Disable' : 'Enable', () => changeUser(uid, u.status === 'active' ? { status: 'disabled' } : { status: 'active' }, u.status === 'active' ? 'user_disable' : 'user_enable'));
-      mk(u.role === 'admin' ? 'Make operator' : 'Make admin', () => changeUser(uid, { role: u.role === 'admin' ? 'operator' : 'admin' }, 'role_change'));
+      if (u.role === 'admin') mk('Make operator', () => changeUser(uid, { role: 'operator' }, 'role_change'));   /* no "Make admin" button: new admins are created in the Firebase console only */
       }
     }
     li.append(info, acts); ul.appendChild(li);
