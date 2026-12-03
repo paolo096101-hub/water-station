@@ -165,12 +165,10 @@ a, .linkbtn { color: var(--water); cursor: pointer; background: none; border: 0;
 .err { color: var(--bad); font-size: 13px; min-height: 1.2em; }
 .okmsg { color: var(--good); font-size: 13px; }
 .code { font-family: var(--mono); font-size: 22px; letter-spacing: .35em; text-align: center; }
-.phone-field { display: grid; grid-template-columns: auto minmax(0,1fr); align-items: stretch; }
-.phone-field .cc { display: flex; align-items: center; padding: 0 10px; border: 1px solid var(--line); border-right: 0; border-radius: 8px 0 0 8px; background: var(--surface-2); color: var(--muted); font-family: var(--mono); font-size: 14px; }
-.phone-field input { border-radius: 0 8px 8px 0; }
-#smsToast { position: fixed; left: 50%; transform: translateX(-50%); bottom: max(18px, env(safe-area-inset-bottom, 0px)); background: var(--fg); color: var(--bg); padding: 12px 16px; border-radius: 10px; max-width: min(420px, calc(100vw - 32px)); font-size: 13.5px; z-index: 20; box-shadow: 0 6px 24px rgba(0,0,0,.25); }
-#smsToast b { font-family: var(--mono); font-size: 18px; letter-spacing: .15em; }
-#smsToast .t { font-size: 11px; letter-spacing: .08em; text-transform: uppercase; opacity: .7; display: block; margin-bottom: 3px; }
+#mailToast { position: fixed; left: 50%; transform: translateX(-50%); bottom: max(18px, env(safe-area-inset-bottom, 0px)); background: var(--fg); color: var(--bg); padding: 12px 16px; border-radius: 10px; max-width: min(420px, calc(100vw - 32px)); font-size: 13.5px; z-index: 20; box-shadow: 0 6px 24px rgba(0,0,0,.25); }
+#mailToast b { font-family: var(--mono); font-size: 18px; letter-spacing: .15em; }
+#mailToast button { margin-top: 8px; background: var(--bg); color: var(--fg); border: 0; border-radius: 6px; padding: 6px 10px; font: inherit; font-size: 13px; cursor: pointer; display: block; }
+#mailToast .t { font-size: 11px; letter-spacing: .08em; text-transform: uppercase; opacity: .7; display: block; margin-bottom: 3px; }
 #bootmsg { max-width: 440px; margin: 20vh auto 0; text-align: center; color: var(--muted); }
 .who { display: inline-flex; align-items: center; gap: 8px; font-size: 13px; padding: 4px 4px 4px 11px; border: 1px solid var(--line); background: var(--surface); border-radius: 999px; }
 .badge { font-size: 11px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; padding: 2px 8px; border-radius: 999px; background: var(--surface-2); border: 1px solid var(--line); color: var(--muted); }
@@ -231,8 +229,8 @@ a, .linkbtn { color: var(--water); cursor: pointer; background: none; border: 0;
     </div>
 
     <form id="signinForm" novalidate>
-      <label for="siUser"><span id="siUserLabel">Mobile number</span>
-        <input id="siUser" type="text" autocomplete="username" inputmode="tel" placeholder="0917 123 4567">
+      <label for="siUser"><span id="siUserLabel">Email</span>
+        <input id="siUser" type="email" autocomplete="username" inputmode="email" placeholder="name@gmail.com">
       </label>
       <label for="siPass">Password
         <input id="siPass" type="password" autocomplete="current-password">
@@ -248,44 +246,41 @@ a, .linkbtn { color: var(--water); cursor: pointer; background: none; border: 0;
 
     <form id="regForm" novalidate hidden>
       <h2 style="font-size:16px">Register a new operator</h2>
-      <p class="hint">We text a 6-digit code to your Philippine mobile number to verify it. Only verified numbers can register.</p>
+      <p class="hint">Use your Gmail address. We email you a verification link, and the account is created only after you open it.</p>
       <label for="rgName">Full name<input id="rgName" type="text" autocomplete="name" placeholder="Juan Dela Cruz"></label>
-      <label for="rgPhone">Mobile number<div class="phone-field"><span class="cc">+63</span><input id="rgPhone" type="tel" autocomplete="tel-national" inputmode="tel" placeholder="917 123 4567"></div></label>
+      <label for="rgEmail">Gmail address<input id="rgEmail" type="email" autocomplete="email" inputmode="email" placeholder="name@gmail.com"></label>
       <label for="rgPass">Choose a password <span class="hint">(at least 8 characters)</span><input id="rgPass" type="password" autocomplete="new-password"></label>
       <label for="rgPass2">Repeat the password<input id="rgPass2" type="password" autocomplete="new-password"></label>
-      <button class="btn" type="submit" id="rgBtn">Send verification code</button>
+      <button class="btn" type="submit" id="rgBtn">Send verification link</button>
       <p class="err" id="rgErr" role="alert"></p>
       <div class="links"><button class="linkbtn" type="button" data-back>Back to sign in</button></div>
     </form>
 
     <form id="resetForm" novalidate hidden>
       <h2 style="font-size:16px">Reset your password</h2>
-      <p class="hint">We text a code to the mobile number you registered with.</p>
-      <label for="rsPhone">Mobile number<div class="phone-field"><span class="cc">+63</span><input id="rsPhone" type="tel" autocomplete="tel-national" inputmode="tel" placeholder="917 123 4567"></div></label>
-      <label for="rsPass">New password <span class="hint">(at least 8 characters)</span><input id="rsPass" type="password" autocomplete="new-password"></label>
-      <label for="rsPass2">Repeat the new password<input id="rsPass2" type="password" autocomplete="new-password"></label>
-      <button class="btn" type="submit" id="rsBtn">Send verification code</button>
+      <p class="hint">We email a link to the Gmail address you registered with. Open it to choose a new password.</p>
+      <label for="rsEmail">Gmail address<input id="rsEmail" type="email" autocomplete="email" inputmode="email" placeholder="name@gmail.com"></label>
+      <button class="btn" type="submit" id="rsBtn">Send reset link</button>
       <p class="err" id="rsErr" role="alert"></p>
       <div class="links"><button class="linkbtn" type="button" data-back>Back to sign in</button></div>
     </form>
 
     <form id="codeForm" novalidate hidden>
-      <h2 style="font-size:16px">Enter the code</h2>
+      <h2 style="font-size:16px">Check your Gmail</h2>
       <p class="hint" id="codeSent"></p>
-      <label for="cdCode">6-digit code<input id="cdCode" class="code" type="text" inputmode="numeric" maxlength="6" autocomplete="one-time-code" placeholder="------"></label>
-      <button class="btn" type="submit" id="cdBtn">Verify</button>
+      <p class="hint">Open the link in the email (look in Spam if it is not in the inbox), then come back here and press the button.</p>
+      <button class="btn" type="submit" id="cdBtn">I have verified my email</button>
       <p class="err" id="cdErr" role="alert"></p>
       <div class="links">
-        <button class="linkbtn" type="button" id="cdResend">Send a new code</button>
-        <button class="linkbtn" type="button" id="cdBack">Change number</button>
+        <button class="linkbtn" type="button" id="cdResend">Send the link again</button>
+        <button class="linkbtn" type="button" id="cdBack">Use a different email</button>
       </div>
     </form>
   </div>
-  <p class="hint" id="demoHint" hidden>Demo accounts live in this browser only. Admin: <span class="mono">admin@aquadock.demo</span> / <span class="mono">admin123</span>. To try operator registration, use any 09xx number: the code appears on screen instead of by SMS.</p>
+  <p class="hint" id="demoHint" hidden>Demo accounts live in this browser only. Admin: <span class="mono">admin@aquadock.demo</span> / <span class="mono">admin123</span>. To try operator registration, use any name@gmail.com address: a demo email with the verification link appears on screen instead of being sent.</p>
   <p class="hint"><button class="linkbtn" type="button" id="changeDb">Use a different database</button></p>
 </section>
-<div id="recaptcha"></div>
-<div id="smsToast" hidden></div>
+<div id="mailToast" hidden></div>
 
 <div id="app" hidden>
   <header>
@@ -368,7 +363,7 @@ a, .linkbtn { color: var(--water); cursor: pointer; background: none; border: 0;
    /station/command  written by this site: id, action (refill|stop|drain), truck, pin
    /trucks/<key>     name, capacityL, level (percent), levelUpdated   (truck ESP32 or this site writes level)
    /log/<pushId>     t, truck, givenL, result, source, msg
-   /users/<uid>      name, phone, email, role (operator|admin), status (active|disabled), phoneVerified, createdAt
+   /users/<uid>      name, email, role (operator|admin), status (active|disabled), emailVerified, createdAt
    /audit/<pushId>   t, uid, name, role (admin|operator|station), action, detail, ok   (append-only)
    ============================================================ */
 const LS_KEY = 'waterStation.cfg.v1';
@@ -380,17 +375,12 @@ function loadCfg() { try { return JSON.parse(localStorage.getItem(LS_KEY)) || nu
 function saveCfg(c) { try { localStorage.setItem(LS_KEY, JSON.stringify(c)); } catch (e) {} }
 function clearCfg() { try { localStorage.removeItem(LS_KEY); } catch (e) {} }
 
-/* ---------- Philippine mobile numbers ---------- */
-/* Accepts 09171234567, 9171234567, +63 917 123 4567 ... and returns +639171234567, or null if it is not a PH mobile number. */
-function normPH(raw) {
-  let d = String(raw || '').replace(/[\s\-().]/g, '');
-  d = d.replace(/^\+?63/, '0');
-  if (/^9\d{9}$/.test(d)) d = '0' + d;
-  return /^09\d{9}$/.test(d) ? '+63' + d.slice(1) : null;
+/* ---------- E-mail (Gmail) ---------- */
+/* Returns the lower-case address if it is a Gmail address, else null. */
+function normGmail(raw) {
+  const e = String(raw || '').trim().toLowerCase();
+  return /^[a-z0-9._%+\-]+@gmail\.com$/.test(e) ? e : null;
 }
-function showPH(e164) { const d = '0' + e164.slice(3); return d.slice(0, 4) + ' ' + d.slice(4, 7) + ' ' + d.slice(7); }
-/* Operators sign in with phone + password. Behind the scenes Firebase stores that as an e-mail style name made from the verified number. */
-const phoneEmail = (e164) => 'p' + e164.slice(1) + '@operators.aquadock.example';
 function projectFromUrl(u) { const h = new URL(u).hostname; const m = h.match(/^(.+?)-default-rtdb\./); return m ? m[1] : h.split('.')[0]; }
 const STAMP = { '.sv': 'timestamp' };
 const delay = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -433,7 +423,7 @@ function makeFirebase(baseUrl, getToken) {
   };
 }
 
-/* ---------- Firebase sign-in (phone OTP + password) ---------- */
+/* ---------- Firebase sign-in (e-mail + password, e-mail verified by link) ---------- */
 function loadScript(src) {
   return new Promise((res, rej) => { const s = document.createElement('script'); s.src = src; s.onload = res; s.onerror = () => rej({ code: 'app/offline' }); document.head.appendChild(s); });
 }
@@ -445,34 +435,39 @@ async function makeFirebaseAuth(cfg) {
   if (!firebase.apps.length) firebase.initializeApp({ apiKey: cfg.apiKey, authDomain: pid + '.firebaseapp.com', projectId: pid });
   const fa = firebase.auth();
   await fa.setPersistence(firebase.auth.Auth.Persistence.SESSION);   /* signed in for this tab only: safe on a shared station computer */
-  let verifier = null, confirmation = null;
+  const here = location.origin + location.pathname;
+  /* Ask Firebase to send the mail; if the return address is not authorised yet, send it without one. */
+  async function mailWithReturn(fn) {
+    try { await fn({ url: here }); }
+    catch (e) { if (e.code === 'auth/unauthorized-continue-uri' || e.code === 'auth/invalid-continue-uri' || e.code === 'auth/missing-continue-uri') await fn(); else throw e; }
+  }
   const first = new Promise((res) => { const un = fa.onAuthStateChanged((u) => { un(); res(u); }); });
   return {
-    async restore() { const u = await first; return u ? { uid: u.uid } : null; },
+    async restore() { const u = await first; return u && u.emailVerified ? { uid: u.uid } : null; },
     async token() { const u = fa.currentUser; return u ? u.getIdToken() : null; },
-    async signInEmail(email, pw) { const r = await fa.signInWithEmailAndPassword(email, pw); return { uid: r.user.uid }; },
-    async sendCode(phone) {
-      try { if (verifier) verifier.clear(); } catch (e) {}
-      $('recaptcha').innerHTML = '';
-      verifier = new firebase.auth.RecaptchaVerifier('recaptcha', { size: 'invisible' });
-      try { confirmation = await fa.signInWithPhoneNumber(phone, verifier); }
-      catch (e) { try { verifier.clear(); } catch (x) {} verifier = null; throw e; }
+    async signInEmail(email, pw) {
+      const r = await fa.signInWithEmailAndPassword(email, pw);
+      return { uid: r.user.uid, email: r.user.email, name: r.user.displayName || '', verified: r.user.emailVerified };
     },
-    async confirmCode(code) {
-      if (!confirmation) throw { code: 'auth/code-expired' };
-      const r = await confirmation.confirm(code);
-      return { uid: r.user.uid, phone: r.user.phoneNumber };
+    async register(name, email, pw) {
+      const r = await fa.createUserWithEmailAndPassword(email, pw);
+      try { await r.user.updateProfile({ displayName: name }); } catch (e) {}
+      await mailWithReturn((s) => r.user.sendEmailVerification(s));
+      return { uid: r.user.uid };
     },
-    async linkPassword(phone, pw) {
-      const u = fa.currentUser;
-      try { await u.linkWithCredential(firebase.auth.EmailAuthProvider.credential(phoneEmail(phone), pw)); }
-      catch (e) { if (e.code === 'auth/provider-already-linked' || e.code === 'auth/credential-already-in-use' || e.code === 'auth/email-already-in-use') await u.updatePassword(pw); else throw e; }
-      await u.getIdToken(true);          /* refresh so the token carries the phone number the database rules check */
+    async sendVerification() {
+      const u = fa.currentUser; if (!u) throw { code: 'auth/user-token-expired' };
+      await mailWithReturn((s) => u.sendEmailVerification(s));
     },
-    async setPassword(pw) {
-      const u = fa.currentUser;
-      await u.updatePassword(pw);
+    /* true only after the person has opened the link in the e-mail */
+    async checkVerified() {
+      const u = fa.currentUser; if (!u) throw { code: 'auth/user-token-expired' };
+      await u.reload();
+      if (!u.emailVerified) return null;
+      await u.getIdToken(true);          /* refresh so the token carries email_verified, which the database rules check */
+      return { uid: u.uid, email: u.email, name: u.displayName || '' };
     },
+    async sendReset(email) { await mailWithReturn((s) => fa.sendPasswordResetEmail(email, s)); },
     async signOut() { await fa.signOut(); }
   };
 }
@@ -487,45 +482,55 @@ const DS = (function () {
   return { st, save };
 })();
 function demoAudit(e) { DS.st.audit['A' + String(++DS.st.seq).padStart(6, '0')] = Object.assign({ t: Date.now(), ok: true }, e); DS.save(); }
-function showSms(phone, code) {
-  const t = $('smsToast'); t.textContent = '';
-  const a = document.createElement('span'); a.className = 't'; a.textContent = 'Demo SMS (a real SMS is sent when connected to Firebase)';
-  const b = document.createElement('b'); b.textContent = code;
-  t.append(a, document.createTextNode('To ' + showPH(phone) + ': your AquaDock code is '), b); t.hidden = false;
+function showMail(subject, body, btnLabel, onOpen) {
+  const t = $('mailToast'); t.textContent = '';
+  const a = document.createElement('span'); a.className = 't'; a.textContent = 'Demo email (a real email is sent when connected to Firebase)';
+  const strong = document.createElement('b'); strong.textContent = subject; strong.style.fontSize = '14px'; strong.style.letterSpacing = '0';
+  const p = document.createElement('div'); p.textContent = body;
+  const bt = document.createElement('button'); bt.type = 'button'; bt.textContent = btnLabel;
+  bt.addEventListener('click', () => { hideMail(); onOpen(); });
+  t.append(a, strong, p, bt); t.hidden = false;
 }
-function hideSms() { $('smsToast').hidden = true; }
+function hideMail() { $('mailToast').hidden = true; }
 
 function makeDemoAuth() {
   const K = 'aquadock.demo.uid';
-  let cur = null, pending = null, phoneUser = null;
+  let cur = null, pendingEmail = null;
   try { cur = sessionStorage.getItem(K); } catch (e) {}
   const setCur = (u) => { cur = u; try { u ? sessionStorage.setItem(K, u) : sessionStorage.removeItem(K); } catch (e) {} };
+  const verifyMail = (email) => showMail('Verify your AquaDock email', 'To ' + email + ': open the link to confirm this address.', 'Open verification link', () => { DS.st.creds[email].verified = true; DS.save(); });
   return {
     async restore() { return cur && DS.st.users[cur] ? { uid: cur } : null; },
     async token() { return cur || 'demo'; },
     async signInEmail(email, pw) {
       await delay(300);
-      const c = DS.st.creds[String(email).toLowerCase()];
+      const key = String(email).toLowerCase(), c = DS.st.creds[key];
       if (!c || c.pw !== pw) throw { code: 'auth/invalid-credential' };
-      setCur(c.uid); return { uid: c.uid };
+      if (c.verified === false) { pendingEmail = key; return { uid: c.uid, email: key, name: c.name || '', verified: false }; }
+      setCur(c.uid); return { uid: c.uid, email: key, name: c.name || '', verified: true };
     },
-    async sendCode(phone) {
+    async register(name, email, pw) {
       await delay(400);
-      const code = String(Math.floor(100000 + Math.random() * 900000));
-      pending = { phone, code, tries: 0 }; showSms(phone, code);
+      if (DS.st.creds[email]) throw { code: 'auth/email-already-in-use' };
+      DS.st.creds[email] = { uid: 'demo-' + email.replace(/[^a-z0-9]/g, ''), pw, verified: false, name }; DS.save();
+      pendingEmail = email; verifyMail(email); return { uid: DS.st.creds[email].uid };
     },
-    async confirmCode(code) {
-      if (!pending) throw { code: 'auth/code-expired' };
-      if (++pending.tries > 5) { pending = null; throw { code: 'auth/too-many-requests' }; }
-      if (code !== pending.code) throw { code: 'auth/invalid-verification-code' };
-      const phone = pending.phone; pending = null; hideSms();
-      const existing = Object.keys(DS.st.users).find((u) => DS.st.users[u].phone === phone);
-      const uid = existing || ('demo-' + phone.slice(1));
-      phoneUser = { uid, phone }; setCur(uid); return { uid, phone };
+    async sendVerification() { await delay(300); if (!pendingEmail) throw { code: 'auth/user-token-expired' }; verifyMail(pendingEmail); },
+    async checkVerified() {
+      await delay(300);
+      const c = pendingEmail && DS.st.creds[pendingEmail]; if (!c) throw { code: 'auth/user-token-expired' };
+      if (!c.verified) return null;
+      setCur(c.uid); return { uid: c.uid, email: pendingEmail, name: c.name || '' };
     },
-    async linkPassword(phone, pw) { DS.st.creds[phoneEmail(phone)] = { uid: phoneUser.uid, pw }; DS.save(); },
-    async setPassword(pw) { DS.st.creds[phoneEmail(phoneUser.phone)] = { uid: phoneUser.uid, pw }; DS.save(); },
-    async signOut() { setCur(null); phoneUser = null; pending = null; hideSms(); }
+    async sendReset(email) {
+      await delay(400);
+      const c = DS.st.creds[email]; if (!c) return;      /* real Firebase also says nothing about unknown addresses */
+      showMail('Reset your AquaDock password', 'To ' + email + ': open the link to choose a new password.', 'Open reset link', () => {
+        const pw = window.prompt('New password (at least 8 characters)');
+        if (pw && pw.length >= 8) { c.pw = pw; DS.save(); }
+      });
+    },
+    async signOut() { setCur(null); pendingEmail = null; hideMail(); }
   };
 }
 
@@ -789,7 +794,7 @@ document.addEventListener('visibilitychange', () => { if (!document.hidden && ba
 
 /* ---------- admin: audit trail + users ---------- */
 const ACTION_LABEL = {
-  login: 'Signed in', logout: 'Signed out', auto_logout: 'Signed out (idle)', register: 'Registered, phone verified', password_reset: 'Password reset by SMS code',
+  login: 'Signed in', logout: 'Signed out', auto_logout: 'Signed out (idle)', register: 'Registered, email verified', password_reset: 'Password reset',
   cmd_refill: 'Refill requested', cmd_drain: 'Drain requested', cmd_stop: 'Stop requested', set_level: 'Level set by hand',
   user_disable: 'Account disabled', user_enable: 'Account enabled', role_change: 'Role changed',
   remote_refill: 'Station: refill command', remote_drain: 'Station: drain command', remote_stop: 'Station: stop command',
@@ -850,7 +855,7 @@ function renderUsers() {
     nm.append(' ', badge(u.role === 'admin' ? 'admin' : 'operator', u.role === 'admin' ? 'admin' : ''));
     if (u.status !== 'active') nm.append(' ', badge('disabled', 'off'));
     const sub = document.createElement('div'); sub.className = 'sub';
-    sub.textContent = (u.phone ? showPH(u.phone) + (u.phoneVerified ? ' (verified)' : '') : (u.email || '')) + (u.createdAt ? ' · registered ' + ago(u.createdAt) : '');
+    sub.textContent = (u.email ? u.email + (u.emailVerified ? ' (verified)' : '') : (u.phone || '')) + (u.createdAt ? ' · registered ' + ago(u.createdAt) : '');
     info.append(nm, sub);
     const acts = document.createElement('div'); acts.className = 'acts';
     if (uid === me.uid) { const y = document.createElement('span'); y.className = 'hint'; y.textContent = 'This is you'; acts.append(y); }
@@ -863,7 +868,7 @@ function renderUsers() {
   });
 }
 async function changeUser(uid, patch, action) {
-  const u = userRows[uid]; const who = (u.name || uid) + (u.phone ? ' (' + showPH(u.phone) + ')' : '');
+  const u = userRows[uid]; const who = (u.name || uid) + (u.email ? ' (' + u.email + ')' : '');
   const msg = action === 'role_change' ? 'Make ' + who + ' an ' + patch.role + '?' : (patch.status === 'disabled' ? 'Disable ' + who + '? They will be signed out and cannot sign in again until you enable them.' : 'Enable ' + who + '?');
   if (!window.confirm(msg)) return;
   try {
@@ -935,29 +940,26 @@ function showLogin(notice) {
 function setRoleTab(r) {
   roleTab = r;
   $('tabOp').classList.toggle('on', r === 'operator'); $('tabAd').classList.toggle('on', r === 'admin');
-  $('siUserLabel').textContent = r === 'admin' ? 'Email or mobile number' : 'Mobile number';
-  $('siUser').placeholder = r === 'admin' ? 'name@example.com' : '0917 123 4567';
-  $('siUser').inputMode = r === 'admin' ? 'email' : 'tel';
+  $('siUserLabel').textContent = r === 'admin' ? 'Admin email' : 'Gmail address';
+  $('siUser').placeholder = r === 'admin' ? 'name@example.com' : 'name@gmail.com';
   $('opLinks').hidden = r !== 'operator';
 }
 $('tabOp').addEventListener('click', () => setRoleTab('operator'));
 $('tabAd').addEventListener('click', () => setRoleTab('admin'));
 $('toRegister').addEventListener('click', () => { view('regForm'); $('rgName').focus(); });
-$('toReset').addEventListener('click', () => { view('resetForm'); $('rsPhone').focus(); });
+$('toReset').addEventListener('click', () => { view('resetForm'); $('rsEmail').focus(); });
 document.querySelectorAll('[data-back]').forEach((b) => b.addEventListener('click', () => { flow = null; showLogin(); }));
-$('cdBack').addEventListener('click', () => { hideSms(); view(flow && flow.type === 'reset' ? 'resetForm' : 'regForm'); });
+$('cdBack').addEventListener('click', async () => { hideMail(); clearInterval(resendTimer); try { await auth.signOut(); } catch (e) {} view('regForm'); });
 
 const AUTH_MSG = {
-  'auth/invalid-credential': 'Wrong number or password.', 'auth/wrong-password': 'Wrong number or password.', 'auth/user-not-found': 'Wrong number or password.', 'auth/invalid-login-credentials': 'Wrong number or password.',
+  'auth/invalid-credential': 'Wrong email or password.', 'auth/wrong-password': 'Wrong email or password.', 'auth/user-not-found': 'Wrong email or password.', 'auth/invalid-login-credentials': 'Wrong email or password.',
+  'auth/invalid-email': 'That email address is not valid.',
+  'auth/email-already-in-use': 'This email is already registered. Sign in instead. If you never opened the verification link, signing in lets you send it again.',
   'auth/too-many-requests': 'Too many attempts. Wait a few minutes and try again.',
-  'auth/invalid-phone-number': 'That mobile number was not accepted.',
-  'auth/invalid-verification-code': 'That code is not right. Check the text message and try again.',
-  'auth/code-expired': 'That code has expired. Send a new one.', 'auth/session-expired': 'That code has expired. Send a new one.',
-  'auth/quota-exceeded': 'The SMS limit for this project was reached. Try again later or ask the administrator.',
-  'auth/operation-not-allowed': 'This sign-in method is not turned on in Firebase (Authentication > Sign-in method).',
+  'auth/operation-not-allowed': 'This sign-in method is not turned on in Firebase (Authentication > Sign-in method > Email/Password).',
   'auth/unauthorized-domain': 'This website address is not in the Firebase "Authorized domains" list.',
   'auth/network-request-failed': 'No internet connection.', 'app/offline': 'Could not load the sign-in service. Check the internet connection.',
-  'auth/captcha-check-failed': 'The robot check failed. Reload the page and try again.', 'auth/requires-recent-login': 'Please verify your number again.',
+  'auth/user-token-expired': 'Your session ended. Sign in again.',
   'auth/weak-password': 'Choose a longer password (at least 8 characters).'
 };
 function authError(e) {
@@ -971,85 +973,82 @@ function authError(e) {
 }
 function busy(btn, on, label) { btn.disabled = on; if (label) btn.textContent = on ? label.on : label.off; }
 
+/* Create the operator profile once the e-mail is proven. Used after the link is opened. */
+async function finishRegistration(u, name) {
+  const existing = await backend.getUser(u.uid);
+  if (!existing) await backend.createUser(u.uid, { name: name || u.name || u.email, email: u.email, role: 'operator', status: 'active', emailVerified: true, createdAt: STAMP });
+  roleTab = 'operator'; me = null;
+  await enterApp(u.uid, existing ? existing.role : 'operator', false);
+  if (!existing) await audit('register', 'New operator ' + (name || u.name || u.email) + ' (' + u.email + '), email verified by link');
+  await audit('login', existing ? 'Signed in' : 'Signed in after registering');
+}
+function showVerifyWait(email) {
+  $('codeSent').textContent = 'We sent a verification link to ' + email + '.';
+  view('codeForm'); startResendCooldown();
+}
+
 $('signinForm').addEventListener('submit', async (ev) => {
   ev.preventDefault();
   const err = $('siErr'); err.textContent = ''; $('siOk').textContent = '';
-  const raw = $('siUser').value.trim(), pw = $('siPass').value;
-  if (!raw || !pw) { err.textContent = 'Enter your ' + (roleTab === 'admin' ? 'email or mobile number' : 'mobile number') + ' and your password.'; return; }
-  let email;
-  if (roleTab === 'admin' && raw.includes('@')) email = raw.toLowerCase();
-  else { const ph = normPH(raw); if (!ph) { err.textContent = 'That is not a Philippine mobile number. Use the form 0917 123 4567.'; return; } email = phoneEmail(ph); }
+  const email = $('siUser').value.trim().toLowerCase(), pw = $('siPass').value;
+  if (!email || !pw) { err.textContent = 'Enter your email and your password.'; return; }
+  if (!email.includes('@')) { err.textContent = 'Enter your email address, for example name@gmail.com.'; return; }
   const btn = $('siBtn'); busy(btn, true, { on: 'Signing in...', off: 'Sign in' });
-  try { const r = await auth.signInEmail(email, pw); await enterApp(r.uid, roleTab, true); }
+  try {
+    const r = await auth.signInEmail(email, pw);
+    if (!r.verified) { flow = { type: 'register', email: r.email, name: r.name }; showVerifyWait(r.email); $('cdErr').textContent = 'This email is not verified yet. Open the link we sent, or send it again.'; return; }
+    const prof = await backend.getUser(r.uid);
+    if (!prof) await finishRegistration(r, r.name); else await enterApp(r.uid, roleTab, true);
+  }
   catch (e) { try { await auth.signOut(); } catch (x) {} err.textContent = authError(e); }
   finally { busy(btn, false, { on: '', off: 'Sign in' }); }
 });
 
 function startResendCooldown() {
   const b = $('cdResend'); let n = 30; clearInterval(resendTimer); b.disabled = true;
-  const tick = () => { b.textContent = n > 0 ? 'Send a new code (' + n + ')' : 'Send a new code'; if (n-- <= 0) { clearInterval(resendTimer); b.disabled = false; } };
+  const tick = () => { b.textContent = n > 0 ? 'Send the link again (' + n + ')' : 'Send the link again'; if (n-- <= 0) { clearInterval(resendTimer); b.disabled = false; } };
   tick(); resendTimer = setInterval(tick, 1000);
 }
-async function requestCode(btn, errEl, label) {
-  busy(btn, true, { on: 'Sending code...', off: label });
-  try {
-    await auth.sendCode(flow.phone);
-    $('codeSent').textContent = 'We sent a 6-digit code to ' + showPH(flow.phone) + '. It can take a minute to arrive.';
-    $('cdCode').value = ''; view('codeForm'); startResendCooldown(); $('cdCode').focus();
-  } catch (e) { errEl.textContent = authError(e); }
-  finally { busy(btn, false, { on: '', off: label }); }
-}
-$('regForm').addEventListener('submit', (ev) => {
+$('regForm').addEventListener('submit', async (ev) => {
   ev.preventDefault();
   const err = $('rgErr'); err.textContent = '';
-  const name = $('rgName').value.trim().replace(/\s+/g, ' '), phone = normPH($('rgPhone').value), pw = $('rgPass').value;
+  const name = $('rgName').value.trim().replace(/\s+/g, ' '), email = normGmail($('rgEmail').value), pw = $('rgPass').value;
   if (name.length < 2) { err.textContent = 'Enter your full name.'; return; }
-  if (!phone) { err.textContent = 'That is not a Philippine mobile number. Use the form 917 123 4567.'; return; }
+  if (!email) { err.textContent = 'Use a Gmail address that ends in @gmail.com.'; return; }
   if (pw.length < 8) { err.textContent = 'The password needs at least 8 characters.'; return; }
   if (pw !== $('rgPass2').value) { err.textContent = 'The two passwords are not the same.'; return; }
-  flow = { type: 'register', name, phone, pw };
-  requestCode($('rgBtn'), err, 'Send verification code');
+  const btn = $('rgBtn'); busy(btn, true, { on: 'Sending link...', off: 'Send verification link' });
+  try { await auth.register(name, email, pw); flow = { type: 'register', email, name }; showVerifyWait(email); }
+  catch (e) { err.textContent = authError(e); }
+  finally { busy(btn, false, { on: '', off: 'Send verification link' }); }
 });
-$('resetForm').addEventListener('submit', (ev) => {
+$('resetForm').addEventListener('submit', async (ev) => {
   ev.preventDefault();
   const err = $('rsErr'); err.textContent = '';
-  const phone = normPH($('rsPhone').value), pw = $('rsPass').value;
-  if (!phone) { err.textContent = 'That is not a Philippine mobile number. Use the form 917 123 4567.'; return; }
-  if (pw.length < 8) { err.textContent = 'The password needs at least 8 characters.'; return; }
-  if (pw !== $('rsPass2').value) { err.textContent = 'The two passwords are not the same.'; return; }
-  flow = { type: 'reset', phone, pw };
-  requestCode($('rsBtn'), err, 'Send verification code');
+  const email = normGmail($('rsEmail').value);
+  if (!email) { err.textContent = 'Enter the Gmail address you registered with.'; return; }
+  const btn = $('rsBtn'); busy(btn, true, { on: 'Sending link...', off: 'Send reset link' });
+  try { await auth.sendReset(email); flow = null; showLogin('If ' + email + ' is registered, a reset link is on its way. Open it, choose a new password, then sign in here.'); }
+  catch (e) { err.textContent = authError(e); }
+  finally { busy(btn, false, { on: '', off: 'Send reset link' }); }
 });
-$('cdResend').addEventListener('click', () => requestCode($('cdResend'), $('cdErr'), 'Send a new code'));
+$('cdResend').addEventListener('click', async () => {
+  const err = $('cdErr'); err.textContent = '';
+  try { await auth.sendVerification(); startResendCooldown(); err.textContent = ''; }
+  catch (e) { err.textContent = authError(e); }
+});
 $('codeForm').addEventListener('submit', async (ev) => {
   ev.preventDefault();
   const err = $('cdErr'); err.textContent = '';
-  const code = $('cdCode').value.replace(/\D/g, '');
-  if (code.length !== 6) { err.textContent = 'Enter the 6 digits from the text message.'; return; }
   if (!flow) { showLogin(); return; }
-  const btn = $('cdBtn'); busy(btn, true, { on: 'Checking...', off: 'Verify' });
+  const btn = $('cdBtn'); busy(btn, true, { on: 'Checking...', off: 'I have verified my email' });
   try {
-    const u = await auth.confirmCode(code);               /* the phone number is now proven to belong to this person */
-    const existing = await backend.getUser(u.uid);
-    if (flow.type === 'register') {
-      if (existing) { try { await auth.signOut(); } catch (x) {} flow = null; showLogin(); $('siErr').textContent = 'This mobile number is already registered. Sign in instead.'; return; }
-      await auth.linkPassword(flow.phone, flow.pw);
-      await backend.createUser(u.uid, { name: flow.name, phone: flow.phone, role: 'operator', status: 'active', phoneVerified: true, createdAt: STAMP });
-      roleTab = 'operator';
-      me = null;
-      await enterApp(u.uid, 'operator', false);
-      await audit('register', 'New operator ' + flow.name + ' (' + showPH(flow.phone) + '), phone verified by SMS code');
-      await audit('login', 'Signed in after registering');
-    } else {
-      if (!existing) { try { await auth.signOut(); } catch (x) {} flow = null; showLogin(); $('siErr').textContent = 'No account was found for that number. Register as a new operator instead.'; return; }
-      await auth.setPassword(flow.pw);
-      me = { uid: u.uid, name: existing.name, role: existing.role };
-      await audit('password_reset', 'Password changed after SMS verification');
-      me = null; try { await auth.signOut(); } catch (x) {}
-      flow = null; showLogin('Password changed. Sign in with the new password.');
-    }
+    const u = await auth.checkVerified();
+    if (!u) { err.textContent = 'Not verified yet. Open the link in the email first (check Spam), then press this button again.'; return; }
+    clearInterval(resendTimer);
+    await finishRegistration(u, flow.name);
   } catch (e) { err.textContent = authError(e); }
-  finally { busy(btn, false, { on: '', off: 'Verify' }); }
+  finally { busy(btn, false, { on: '', off: 'I have verified my email' }); }
 });
 
 /* ---------- connect screen ---------- */
