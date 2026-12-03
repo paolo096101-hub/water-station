@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Water Station Control</title>
+<title>AquaDock</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&display=swap">
@@ -148,20 +148,68 @@ input[type=text], input[type=password], input[type=url], input[type=number] {
 .demo-tag { display: none; padding: 5px 11px; border-radius: 999px; background: var(--warn); color: #fff; font-size: 12px; font-weight: 600; letter-spacing: .06em; }
 body.demo .demo-tag { display: inline-block; }
 .brand .demo-tag { color: #fff; }
+
+/* auth screens */
+#login { max-width: 440px; margin: 5vh auto 0; display: flex; flex-direction: column; gap: 14px; }
+#login h1 { font-size: 24px; letter-spacing: -.01em; }
+.authbox { display: flex; flex-direction: column; gap: 14px; }
+.tabs { display: flex; gap: 4px; background: var(--surface-2); border: 1px solid var(--line); border-radius: 10px; padding: 3px; align-self: flex-start; }
+.tab { background: transparent; border: 0; border-radius: 7px; padding: 6px 14px; cursor: pointer; color: var(--muted); font-size: 13.5px; font-weight: 500; }
+.tab.on { background: var(--surface); color: var(--fg); box-shadow: 0 0 0 1px var(--line); }
+.authbox form { display: flex; flex-direction: column; gap: 12px; }
+.authbox label { display: flex; flex-direction: column; gap: 5px; font-size: 13px; color: var(--muted); }
+.authbox input { width: 100%; color: var(--fg); }
+input[type=tel], input[type=email], input[type=search] { background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; min-width: 0; color: var(--fg); }
+.links { display: flex; gap: 14px; flex-wrap: wrap; font-size: 13px; }
+a, .linkbtn { color: var(--water); cursor: pointer; background: none; border: 0; padding: 0; text-decoration: underline; font-size: inherit; }
+.err { color: var(--bad); font-size: 13px; min-height: 1.2em; }
+.okmsg { color: var(--good); font-size: 13px; }
+.code { font-family: var(--mono); font-size: 22px; letter-spacing: .35em; text-align: center; }
+.phone-field { display: grid; grid-template-columns: auto minmax(0,1fr); align-items: stretch; }
+.phone-field .cc { display: flex; align-items: center; padding: 0 10px; border: 1px solid var(--line); border-right: 0; border-radius: 8px 0 0 8px; background: var(--surface-2); color: var(--muted); font-family: var(--mono); font-size: 14px; }
+.phone-field input { border-radius: 0 8px 8px 0; }
+#smsToast { position: fixed; left: 50%; transform: translateX(-50%); bottom: max(18px, env(safe-area-inset-bottom, 0px)); background: var(--fg); color: var(--bg); padding: 12px 16px; border-radius: 10px; max-width: min(420px, calc(100vw - 32px)); font-size: 13.5px; z-index: 20; box-shadow: 0 6px 24px rgba(0,0,0,.25); }
+#smsToast b { font-family: var(--mono); font-size: 18px; letter-spacing: .15em; }
+#smsToast .t { font-size: 11px; letter-spacing: .08em; text-transform: uppercase; opacity: .7; display: block; margin-bottom: 3px; }
+#bootmsg { max-width: 440px; margin: 20vh auto 0; text-align: center; color: var(--muted); }
+.who { display: inline-flex; align-items: center; gap: 8px; font-size: 13px; padding: 4px 4px 4px 11px; border: 1px solid var(--line); background: var(--surface); border-radius: 999px; }
+.badge { font-size: 11px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; padding: 2px 8px; border-radius: 999px; background: var(--surface-2); border: 1px solid var(--line); color: var(--muted); }
+.badge.admin { color: var(--water); border-color: var(--water); }
+.badge.station { color: var(--warn); border-color: var(--warn); }
+.badge.off { color: var(--bad); border-color: var(--bad); }
+
+/* admin: audit + users */
+#adminPanel { margin-top: 16px; }
+#adminPanel > .head { align-items: center; flex-wrap: wrap; }
+.filters { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 10px; align-items: center; }
+.filters select { background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; color: var(--fg); font: inherit; }
+.filters input { flex: 1 1 160px; }
+#auditList, #userList { list-style: none; margin: 0; padding: 0; }
+#auditList li { display: grid; grid-template-columns: 150px minmax(0,1fr) auto; gap: 2px 14px; padding: 9px 0; border-top: 1px solid var(--line); font-size: 13.5px; align-items: baseline; }
+#auditList li:first-child, #userList li:first-child { border-top: 0; }
+#auditList .when { color: var(--muted); font-size: 12px; }
+#auditList .what b { font-weight: 600; }
+#auditList .det { color: var(--muted); display: block; overflow-wrap: anywhere; }
+#auditList .res.ok { color: var(--good); } #auditList .res.bad { color: var(--bad); }
+@media (max-width: 640px) { #auditList li { grid-template-columns: minmax(0,1fr) auto; } #auditList .when { grid-column: 1 / -1; } }
+#userList li { display: grid; grid-template-columns: minmax(0,1fr) auto; gap: 6px 14px; padding: 12px 0; border-top: 1px solid var(--line); align-items: center; font-size: 13.5px; }
+#userList .sub { color: var(--muted); font-size: 12.5px; }
+#userList .acts { display: flex; gap: 6px; flex-wrap: wrap; }
+.btn.sm { padding: 5px 10px; font-size: 13px; }
 </style>
 </head>
 <body>
 <div class="wrap">
 
 <section id="connect" hidden>
-  <h1>Water Station Control</h1>
-  <p>See the truck tanks and run the water station from any internet connection. Paste the address of your Firebase Realtime Database to connect.</p>
+  <h1>AquaDock</h1>
+  <p>See the fire truck tanks and run the AquaDock water station from any internet connection. Paste the address of your Firebase Realtime Database and the project's Web API key to connect.</p>
   <form id="connectForm" class="panel" style="display:flex;flex-direction:column;gap:14px">
     <label for="dbUrl">Database URL
       <input id="dbUrl" type="url" placeholder="https://your-project-default-rtdb.firebaseio.com" autocomplete="off" spellcheck="false">
     </label>
-    <label for="dbAuth">Access token <span class="hint">(optional, only if your database rules need one)</span>
-      <input id="dbAuth" type="password" autocomplete="off">
+    <label for="apiKey">Web API key <span class="hint">(Firebase console > Project settings > General > Web API Key)</span>
+      <input id="apiKey" type="text" autocomplete="off" spellcheck="false" placeholder="AIza...">
     </label>
     <div class="btnrow">
       <button class="btn" type="submit">Connect</button>
@@ -169,16 +217,83 @@ body.demo .demo-tag { display: inline-block; }
     </div>
     <p id="connectErr" class="hint" style="color:var(--bad)" hidden></p>
   </form>
-  <p class="hint">The address is saved in this browser only. Setup steps are in the README.</p>
+  <p class="hint">These are saved in this browser only. Setup steps are in the README.</p>
 </section>
+
+<section id="bootmsg" hidden>Loading AquaDock...</section>
+
+<section id="login" hidden>
+  <div><h1>AquaDock <span class="demo-tag" style="vertical-align:middle">DEMO</span></h1><p class="hint" style="margin-top:4px" id="loginSub">Sign in to see the tanks and control the water station.</p></div>
+  <div class="panel authbox">
+    <div class="tabs" role="tablist" id="roleTabs">
+      <button class="tab on" type="button" id="tabOp" role="tab">Operator</button>
+      <button class="tab" type="button" id="tabAd" role="tab">Admin</button>
+    </div>
+
+    <form id="signinForm" novalidate>
+      <label for="siUser"><span id="siUserLabel">Mobile number</span>
+        <input id="siUser" type="text" autocomplete="username" inputmode="tel" placeholder="0917 123 4567">
+      </label>
+      <label for="siPass">Password
+        <input id="siPass" type="password" autocomplete="current-password">
+      </label>
+      <button class="btn" type="submit" id="siBtn">Sign in</button>
+      <p class="err" id="siErr" role="alert"></p>
+      <p class="okmsg" id="siOk"></p>
+      <div class="links" id="opLinks">
+        <button class="linkbtn" type="button" id="toRegister">Register as a new operator</button>
+        <button class="linkbtn" type="button" id="toReset">Forgot password?</button>
+      </div>
+    </form>
+
+    <form id="regForm" novalidate hidden>
+      <h2 style="font-size:16px">Register a new operator</h2>
+      <p class="hint">We text a 6-digit code to your Philippine mobile number to verify it. Only verified numbers can register.</p>
+      <label for="rgName">Full name<input id="rgName" type="text" autocomplete="name" placeholder="Juan Dela Cruz"></label>
+      <label for="rgPhone">Mobile number<div class="phone-field"><span class="cc">+63</span><input id="rgPhone" type="tel" autocomplete="tel-national" inputmode="tel" placeholder="917 123 4567"></div></label>
+      <label for="rgPass">Choose a password <span class="hint">(at least 8 characters)</span><input id="rgPass" type="password" autocomplete="new-password"></label>
+      <label for="rgPass2">Repeat the password<input id="rgPass2" type="password" autocomplete="new-password"></label>
+      <button class="btn" type="submit" id="rgBtn">Send verification code</button>
+      <p class="err" id="rgErr" role="alert"></p>
+      <div class="links"><button class="linkbtn" type="button" data-back>Back to sign in</button></div>
+    </form>
+
+    <form id="resetForm" novalidate hidden>
+      <h2 style="font-size:16px">Reset your password</h2>
+      <p class="hint">We text a code to the mobile number you registered with.</p>
+      <label for="rsPhone">Mobile number<div class="phone-field"><span class="cc">+63</span><input id="rsPhone" type="tel" autocomplete="tel-national" inputmode="tel" placeholder="917 123 4567"></div></label>
+      <label for="rsPass">New password <span class="hint">(at least 8 characters)</span><input id="rsPass" type="password" autocomplete="new-password"></label>
+      <label for="rsPass2">Repeat the new password<input id="rsPass2" type="password" autocomplete="new-password"></label>
+      <button class="btn" type="submit" id="rsBtn">Send verification code</button>
+      <p class="err" id="rsErr" role="alert"></p>
+      <div class="links"><button class="linkbtn" type="button" data-back>Back to sign in</button></div>
+    </form>
+
+    <form id="codeForm" novalidate hidden>
+      <h2 style="font-size:16px">Enter the code</h2>
+      <p class="hint" id="codeSent"></p>
+      <label for="cdCode">6-digit code<input id="cdCode" class="code" type="text" inputmode="numeric" maxlength="6" autocomplete="one-time-code" placeholder="------"></label>
+      <button class="btn" type="submit" id="cdBtn">Verify</button>
+      <p class="err" id="cdErr" role="alert"></p>
+      <div class="links">
+        <button class="linkbtn" type="button" id="cdResend">Send a new code</button>
+        <button class="linkbtn" type="button" id="cdBack">Change number</button>
+      </div>
+    </form>
+  </div>
+  <p class="hint" id="demoHint" hidden>Demo accounts live in this browser only. Admin: <span class="mono">admin@aquadock.demo</span> / <span class="mono">admin123</span>. To try operator registration, use any 09xx number: the code appears on screen instead of by SMS.</p>
+  <p class="hint"><button class="linkbtn" type="button" id="changeDb">Use a different database</button></p>
+</section>
+<div id="recaptcha"></div>
+<div id="smsToast" hidden></div>
 
 <div id="app" hidden>
   <header>
-    <div class="brand"><h1>Water Station</h1><span id="where" class="mono"></span><span class="demo-tag">DEMO</span></div>
+    <div class="brand"><h1>AquaDock</h1><span id="where" class="mono"></span><span class="demo-tag">DEMO</span></div>
     <div class="pills">
       <span class="pill"><i class="dot" id="cloudDot"></i><span id="cloudTxt">Connecting</span></span>
       <span class="pill"><i class="dot" id="stnDot"></i><span id="stnTxt">Station</span></span>
-      <button class="ghost" id="settingsBtn" type="button">Disconnect</button>
+      <span class="who"><span id="whoName"></span><span class="badge" id="whoRole"></span><button class="ghost" id="signOutBtn" type="button">Sign out</button></span>
     </div>
   </header>
 
@@ -224,6 +339,25 @@ body.demo .demo-tag { display: inline-block; }
       </section>
     </div>
   </main>
+  <section class="panel" id="adminPanel" hidden>
+    <div class="head">
+      <div class="tabs"><button class="tab on" type="button" id="tabAudit">Audit trail</button><button class="tab" type="button" id="tabUsers">Users</button></div>
+      <span class="hint" id="adminHint"></span>
+    </div>
+    <div id="auditView">
+      <div class="filters">
+        <select id="aFilter" aria-label="Filter"><option value="all">All activity</option><option value="access">Sign-ins and accounts</option><option value="cmd">Dashboard commands</option><option value="station">Station events</option><option value="admin">Admin changes</option><option value="fail">Rejected or failed</option></select>
+        <input id="aSearch" type="search" placeholder="Search name or detail" aria-label="Search">
+        <button class="btn line sm" type="button" id="aExport">Export CSV</button>
+      </div>
+      <ul id="auditList"></ul>
+      <p class="empty" id="noAudit" hidden>Nothing recorded yet.</p>
+    </div>
+    <div id="usersView" hidden>
+      <ul id="userList"></ul>
+      <p class="empty" id="noUsers" hidden>No accounts yet.</p>
+    </div>
+  </section>
 </div>
 </div>
 
@@ -234,6 +368,8 @@ body.demo .demo-tag { display: inline-block; }
    /station/command  written by this site: id, action (refill|stop|drain), truck, pin
    /trucks/<key>     name, capacityL, level (percent), levelUpdated   (truck ESP32 or this site writes level)
    /log/<pushId>     t, truck, givenL, result, source, msg
+   /users/<uid>      name, phone, email, role (operator|admin), status (active|disabled), phoneVerified, createdAt
+   /audit/<pushId>   t, uid, name, role (admin|operator|station), action, detail, ok   (append-only)
    ============================================================ */
 const LS_KEY = 'waterStation.cfg.v1';
 const POLL_MS = 2000;
@@ -244,17 +380,33 @@ function loadCfg() { try { return JSON.parse(localStorage.getItem(LS_KEY)) || nu
 function saveCfg(c) { try { localStorage.setItem(LS_KEY, JSON.stringify(c)); } catch (e) {} }
 function clearCfg() { try { localStorage.removeItem(LS_KEY); } catch (e) {} }
 
-/* ---------- Firebase backend (REST) ---------- */
-function makeFirebase(baseUrl, auth) {
+/* ---------- Philippine mobile numbers ---------- */
+/* Accepts 09171234567, 9171234567, +63 917 123 4567 ... and returns +639171234567, or null if it is not a PH mobile number. */
+function normPH(raw) {
+  let d = String(raw || '').replace(/[\s\-().]/g, '');
+  d = d.replace(/^\+?63/, '0');
+  if (/^9\d{9}$/.test(d)) d = '0' + d;
+  return /^09\d{9}$/.test(d) ? '+63' + d.slice(1) : null;
+}
+function showPH(e164) { const d = '0' + e164.slice(3); return d.slice(0, 4) + ' ' + d.slice(4, 7) + ' ' + d.slice(7); }
+/* Operators sign in with phone + password. Behind the scenes Firebase stores that as an e-mail style name made from the verified number. */
+const phoneEmail = (e164) => 'p' + e164.slice(1) + '@operators.aquadock.example';
+function projectFromUrl(u) { const h = new URL(u).hostname; const m = h.match(/^(.+?)-default-rtdb\./); return m ? m[1] : h.split('.')[0]; }
+const STAMP = { '.sv': 'timestamp' };
+const delay = (ms) => new Promise((r) => setTimeout(r, ms));
+
+/* ---------- Firebase backend (REST, signed in with the user's ID token) ---------- */
+function makeFirebase(baseUrl, getToken) {
   const base = baseUrl.replace(/\/+$/, '');
-  function url(path, params) {
+  async function url(path, params) {
     const u = new URL(base + path + '.json');
-    if (auth) u.searchParams.set('auth', auth);
+    const tk = getToken ? await getToken() : null;
+    if (tk) u.searchParams.set('auth', tk);
     if (params) for (const k in params) u.searchParams.set(k, params[k]);
     return u.toString();
   }
   async function req(path, method, body, params) {
-    const r = await fetch(url(path, params), {
+    const r = await fetch(await url(path, params), {
       method, headers: body === undefined ? {} : { 'Content-Type': 'application/json' },
       body: body === undefined ? undefined : JSON.stringify(body), cache: 'no-store'
     });
@@ -272,11 +424,111 @@ function makeFirebase(baseUrl, auth) {
     },
     sendCommand(cmd) { return req('/station/command', 'PUT', cmd); },
     setLevel(key, pct) { return req('/trucks/' + encodeURIComponent(key), 'PATCH', { level: pct, levelUpdated: Date.now() }); },
-    ping() { return req('/station/status', 'GET'); }
+    getUser(uid) { return req('/users/' + encodeURIComponent(uid), 'GET'); },
+    createUser(uid, obj) { return req('/users/' + encodeURIComponent(uid), 'PUT', obj); },
+    patchUser(uid, patch) { return req('/users/' + encodeURIComponent(uid), 'PATCH', patch); },
+    async listUsers() { return (await req('/users', 'GET')) || {}; },
+    addAudit(e) { return req('/audit', 'POST', Object.assign({ t: STAMP }, e)); },
+    async listAudit(n) { return (await req('/audit', 'GET', undefined, { orderBy: '"$key"', limitToLast: String(n) })) || {}; }
   };
 }
 
-/* ---------- Demo backend (simulated station, nothing leaves the browser) ---------- */
+/* ---------- Firebase sign-in (phone OTP + password) ---------- */
+function loadScript(src) {
+  return new Promise((res, rej) => { const s = document.createElement('script'); s.src = src; s.onload = res; s.onerror = () => rej({ code: 'app/offline' }); document.head.appendChild(s); });
+}
+async function makeFirebaseAuth(cfg) {
+  const B = 'https://www.gstatic.com/firebasejs/10.12.2/';
+  await loadScript(B + 'firebase-app-compat.js');
+  await loadScript(B + 'firebase-auth-compat.js');
+  const pid = projectFromUrl(cfg.dbUrl);
+  if (!firebase.apps.length) firebase.initializeApp({ apiKey: cfg.apiKey, authDomain: pid + '.firebaseapp.com', projectId: pid });
+  const fa = firebase.auth();
+  await fa.setPersistence(firebase.auth.Auth.Persistence.SESSION);   /* signed in for this tab only: safe on a shared station computer */
+  let verifier = null, confirmation = null;
+  const first = new Promise((res) => { const un = fa.onAuthStateChanged((u) => { un(); res(u); }); });
+  return {
+    async restore() { const u = await first; return u ? { uid: u.uid } : null; },
+    async token() { const u = fa.currentUser; return u ? u.getIdToken() : null; },
+    async signInEmail(email, pw) { const r = await fa.signInWithEmailAndPassword(email, pw); return { uid: r.user.uid }; },
+    async sendCode(phone) {
+      try { if (verifier) verifier.clear(); } catch (e) {}
+      $('recaptcha').innerHTML = '';
+      verifier = new firebase.auth.RecaptchaVerifier('recaptcha', { size: 'invisible' });
+      try { confirmation = await fa.signInWithPhoneNumber(phone, verifier); }
+      catch (e) { try { verifier.clear(); } catch (x) {} verifier = null; throw e; }
+    },
+    async confirmCode(code) {
+      if (!confirmation) throw { code: 'auth/code-expired' };
+      const r = await confirmation.confirm(code);
+      return { uid: r.user.uid, phone: r.user.phoneNumber };
+    },
+    async linkPassword(phone, pw) {
+      const u = fa.currentUser;
+      try { await u.linkWithCredential(firebase.auth.EmailAuthProvider.credential(phoneEmail(phone), pw)); }
+      catch (e) { if (e.code === 'auth/provider-already-linked' || e.code === 'auth/credential-already-in-use' || e.code === 'auth/email-already-in-use') await u.updatePassword(pw); else throw e; }
+      await u.getIdToken(true);          /* refresh so the token carries the phone number the database rules check */
+    },
+    async setPassword(pw) {
+      const u = fa.currentUser;
+      await u.updatePassword(pw);
+    },
+    async signOut() { await fa.signOut(); }
+  };
+}
+
+/* ---------- Demo backend (simulated station + accounts, nothing leaves the browser) ---------- */
+const DEMO_KEY = 'aquadock.demo.v1', DEMO_PIN = '1234';
+const DS = (function () {
+  let st = null;
+  try { st = JSON.parse(localStorage.getItem(DEMO_KEY)); } catch (e) {}
+  if (!st || !st.users) st = { users: { 'demo-admin': { name: 'Demo Admin', role: 'admin', status: 'active', email: 'admin@aquadock.demo', createdAt: Date.now() } }, creds: { 'admin@aquadock.demo': { uid: 'demo-admin', pw: 'admin123' } }, audit: {}, seq: 0 };
+  const save = () => { try { localStorage.setItem(DEMO_KEY, JSON.stringify(st)); } catch (e) {} };
+  return { st, save };
+})();
+function demoAudit(e) { DS.st.audit['A' + String(++DS.st.seq).padStart(6, '0')] = Object.assign({ t: Date.now(), ok: true }, e); DS.save(); }
+function showSms(phone, code) {
+  const t = $('smsToast'); t.textContent = '';
+  const a = document.createElement('span'); a.className = 't'; a.textContent = 'Demo SMS (a real SMS is sent when connected to Firebase)';
+  const b = document.createElement('b'); b.textContent = code;
+  t.append(a, document.createTextNode('To ' + showPH(phone) + ': your AquaDock code is '), b); t.hidden = false;
+}
+function hideSms() { $('smsToast').hidden = true; }
+
+function makeDemoAuth() {
+  const K = 'aquadock.demo.uid';
+  let cur = null, pending = null, phoneUser = null;
+  try { cur = sessionStorage.getItem(K); } catch (e) {}
+  const setCur = (u) => { cur = u; try { u ? sessionStorage.setItem(K, u) : sessionStorage.removeItem(K); } catch (e) {} };
+  return {
+    async restore() { return cur && DS.st.users[cur] ? { uid: cur } : null; },
+    async token() { return cur || 'demo'; },
+    async signInEmail(email, pw) {
+      await delay(300);
+      const c = DS.st.creds[String(email).toLowerCase()];
+      if (!c || c.pw !== pw) throw { code: 'auth/invalid-credential' };
+      setCur(c.uid); return { uid: c.uid };
+    },
+    async sendCode(phone) {
+      await delay(400);
+      const code = String(Math.floor(100000 + Math.random() * 900000));
+      pending = { phone, code, tries: 0 }; showSms(phone, code);
+    },
+    async confirmCode(code) {
+      if (!pending) throw { code: 'auth/code-expired' };
+      if (++pending.tries > 5) { pending = null; throw { code: 'auth/too-many-requests' }; }
+      if (code !== pending.code) throw { code: 'auth/invalid-verification-code' };
+      const phone = pending.phone; pending = null; hideSms();
+      const existing = Object.keys(DS.st.users).find((u) => DS.st.users[u].phone === phone);
+      const uid = existing || ('demo-' + phone.slice(1));
+      phoneUser = { uid, phone }; setCur(uid); return { uid, phone };
+    },
+    async linkPassword(phone, pw) { DS.st.creds[phoneEmail(phone)] = { uid: phoneUser.uid, pw }; DS.save(); },
+    async setPassword(pw) { DS.st.creds[phoneEmail(phoneUser.phone)] = { uid: phoneUser.uid, pw }; DS.save(); },
+    async signOut() { setCur(null); phoneUser = null; pending = null; hideSms(); }
+  };
+}
+
 function makeDemo() {
   const trucks = {
     T1: { name: 'TRUCK 1', capacityL: 1.0, level: 20, levelUpdated: Date.now() - 4000 },
@@ -285,7 +537,11 @@ function makeDemo() {
   const status = { state: 'ready', message: 'Scan truck card', truck: '', givenL: 0, targetL: 0, cupL: 1.0, rssi: -57, lastScan: '', lastSeen: Date.now() };
   const log = {};
   let job = null, seq = 0;
-  function addLog(truck, givenL, result, msg) { log['L' + String(++seq).padStart(4, '0')] = { t: Date.now(), truck, givenL, result, source: 'remote', msg }; }
+  const stationAudit = (action, c, detail, ok) => demoAudit({ uid: c.uid || '', name: c.by || '', role: 'station', action, detail, ok });
+  function addLog(truck, givenL, result, msg) {
+    log['L' + String(++seq).padStart(4, '0')] = { t: Date.now(), truck, givenL, result, source: 'remote', msg };
+    demoAudit({ uid: '', name: '', role: 'station', action: 'remote_refill_result', detail: truck + ': ' + Number(givenL).toFixed(2) + ' L, ' + result, ok: result !== 'error' });
+  }
   setInterval(() => {
     status.lastSeen = Date.now();
     if (!job) return;
@@ -294,32 +550,44 @@ function makeDemo() {
       status.givenL = Math.min(job.target, status.givenL + job.target / 40);
       if (status.givenL >= job.target - 1e-6) { job.phase = 'draining'; job.t0 = now; status.state = 'draining'; status.message = 'Releasing into the truck tank'; }
     } else if (job.phase === 'draining' && now - job.t0 > 4000) {
-      const tk = trucks[job.key]; tk.level = Math.min(100, tk.level + status.givenL / tk.capacityL * 100); tk.levelUpdated = now;
-      addLog(tk.name, status.givenL, 'ok', ''); status.state = 'done'; status.message = 'Delivered ' + status.givenL.toFixed(2) + ' L'; job.phase = 'done'; job.t0 = now;
+      if (job.key) {
+        const tk = trucks[job.key]; tk.level = Math.min(100, tk.level + status.givenL / tk.capacityL * 100); tk.levelUpdated = now;
+        addLog(tk.name, status.givenL, 'ok', ''); status.state = 'done'; status.message = 'Delivered ' + status.givenL.toFixed(2) + ' L';
+      } else { status.state = 'done'; status.message = 'Cup drained'; }
+      job.phase = 'done'; job.t0 = now;
     } else if (job.phase === 'done' && now - job.t0 > 3000) { job = null; status.state = 'ready'; status.message = 'Scan truck card'; status.givenL = 0; status.targetL = 0; status.truck = ''; }
   }, 200);
   return {
     async readAll() { return JSON.parse(JSON.stringify({ station: { status }, trucks, log })); },
     async sendCommand(c) {
+      const what = 'remote_' + c.action;
       if (c.action === 'stop') {
         if (job && job.phase === 'filling') { addLog(status.truck, status.givenL, 'stopped', 'Stopped from website'); }
+        stationAudit(what, c, job ? 'Stop accepted' : 'Stop ignored, nothing running', true);
         job = null; status.state = 'ready'; status.message = 'Stopped'; return;
       }
-      if (job) return;
-      if (c.action === 'drain') { job = { phase: 'draining', t0: Date.now(), key: null }; status.state = 'draining'; status.message = 'Draining the cup'; status.truck = ''; return; }
-      const tk = trucks[c.truck]; if (!tk) return;
+      if (c.pin !== DEMO_PIN) { status.message = 'Website command: wrong PIN'; stationAudit(what, c, 'Rejected: wrong PIN', false); return; }
+      if (job) { stationAudit(what, c, 'Rejected: station is busy', false); return; }
+      if (c.action === 'drain') { job = { phase: 'draining', t0: Date.now(), key: null }; status.state = 'draining'; status.message = 'Draining the cup'; status.truck = ''; stationAudit(what, c, 'Drain accepted', true); return; }
+      const tk = trucks[c.truck]; if (!tk) { stationAudit(what, c, 'Rejected: unknown truck', false); return; }
       const need = tk.capacityL * (100 - tk.level) / 100;
-      if (need < 0.02) { status.state = 'full'; status.message = tk.name + ' is already full'; setTimeout(() => { if (!job) { status.state = 'ready'; status.message = 'Scan truck card'; } }, 3000); return; }
+      if (need < 0.02) { status.state = 'full'; status.message = tk.name + ' is already full'; setTimeout(() => { if (!job) { status.state = 'ready'; status.message = 'Scan truck card'; } }, 3000); stationAudit(what, c, tk.name + ' is already full', true); return; }
       job = { phase: 'filling', key: c.truck, target: Math.min(need, status.cupL) };
       status.state = 'filling'; status.truck = tk.name; status.targetL = job.target; status.givenL = 0; status.message = 'Filling the dosing cup';
+      stationAudit(what, c, 'Refill accepted for ' + tk.name, true);
     },
     async setLevel(key, pct) { trucks[key].level = pct; trucks[key].levelUpdated = Date.now(); },
-    async ping() { return status; }
+    async getUser(uid) { return DS.st.users[uid] ? JSON.parse(JSON.stringify(DS.st.users[uid])) : null; },
+    async createUser(uid, o) { const c = JSON.parse(JSON.stringify(o)); if (c.createdAt && c.createdAt['.sv']) c.createdAt = Date.now(); DS.st.users[uid] = c; DS.save(); },
+    async patchUser(uid, patch) { Object.assign(DS.st.users[uid], patch); DS.save(); },
+    async listUsers() { return JSON.parse(JSON.stringify(DS.st.users)); },
+    async addAudit(e) { demoAudit(e); },
+    async listAudit(n) { const k = Object.keys(DS.st.audit).sort().slice(-n), o = {}; k.forEach((x) => { o[x] = DS.st.audit[x]; }); return JSON.parse(JSON.stringify(o)); }
   };
 }
 
 /* ---------- app state ---------- */
-let backend = null, cfg = null, pollTimer = null, fastUntil = 0, failures = 0;
+let backend = null, auth = null, me = null, cfg = null, pollTimer = null, fastUntil = 0, failures = 0;
 let lastSeenValue = null, lastSeenLocal = 0, data = { station: {}, trucks: {}, log: {} }, online = false;
 
 const STATE_STYLE = {
@@ -379,19 +647,19 @@ function makeCard(key) {
     '<div class="top"><span class="name"></span><span class="age"></span></div>' +
     '<div class="tankrow"><div class="tankslot"></div><div class="reading"><span class="pct mono"></span><span class="liters mono"></span><span class="need"></span></div></div>' +
     '<div class="btnrow"><button class="btn refill" type="button">Refill this truck</button></div>' +
-    '<details><summary>Set level by hand (testing)</summary><div class="manual"><input type="number" min="0" max="100" step="1" aria-label="Level percent"><button class="btn line setlvl" type="button">Set %</button></div>' +
+    '<details class="manualbox"><summary>Set level by hand (testing, admin only)</summary><div class="manual"><input type="number" min="0" max="100" step="1" aria-label="Level percent"><button class="btn line setlvl" type="button">Set %</button></div>' +
     '<p class="hint" style="margin-top:6px">Only for testing. When the truck sends its own level, this gets overwritten.</p></details>';
   const tank = buildTank(key.replace(/[^a-zA-Z0-9]/g, '') + Math.floor(Math.random() * 1e5));
   root.querySelector('.tankslot').appendChild(tank.svg);
   const c = { root, tank,
     name: root.querySelector('.name'), age: root.querySelector('.age'), pct: root.querySelector('.pct'),
     liters: root.querySelector('.liters'), need: root.querySelector('.need'),
-    refill: root.querySelector('.refill'), input: root.querySelector('input'), setBtn: root.querySelector('.setlvl') };
+    manualBox: root.querySelector('.manualbox'), refill: root.querySelector('.refill'), input: root.querySelector('input'), setBtn: root.querySelector('.setlvl') };
   c.refill.addEventListener('click', () => sendRefill(key));
   c.setBtn.addEventListener('click', async () => {
     const v = parseFloat(c.input.value);
     if (!(v >= 0 && v <= 100)) { setNotice('Enter a level between 0 and 100.', 'err'); return; }
-    try { await backend.setLevel(key, v); setNotice('Level updated.', 'ok'); refresh(); } catch (e) { setNotice('Could not update the level: ' + e.message, 'err'); }
+    try { await backend.setLevel(key, v); audit('set_level', ((data.trucks[key] || {}).name || key) + ' set to ' + v + '%'); setNotice('Level updated.', 'ok'); refresh(); } catch (e) { setNotice('Could not update the level: ' + e.message, 'err'); }
   });
   $('trucks').appendChild(root);
   return c;
@@ -418,6 +686,7 @@ function renderTrucks() {
     else { const rounds = Math.ceil(need / cup - 1e-9); c.need.textContent = 'Needs ' + fmtL(need) + (rounds > 1 ? ' (' + rounds + ' rounds of ' + fmtL(cup) + ')' : ''); }
     updateTank(c.tank, pct, cap);
     c.refill.disabled = !canControl() || !known;
+    c.manualBox.hidden = !(me && me.role === 'admin');
   });
   Object.keys(cards).forEach((k) => { if (!(k in data.trucks)) { cards[k].root.remove(); delete cards[k]; } });
 }
@@ -464,11 +733,18 @@ function renderLog() {
   });
 }
 
+/* ---------- audit trail ---------- */
+async function audit(action, detail, ok) {
+  if (!me) return;
+  try { await backend.addAudit({ uid: me.uid, name: me.name, role: me.role, action, detail: detail || '', ok: ok !== false }); } catch (e) {}
+}
+
 /* ---------- commands ---------- */
 function getPin() { return $('pin').value.trim(); }
-async function send(cmd, okText) {
+async function send(cmd, okText, detail) {
   try {
-    await backend.sendCommand(Object.assign({ id: Date.now() + '-' + Math.floor(Math.random() * 1000) }, cmd));
+    await backend.sendCommand(Object.assign({ id: Date.now() + '-' + Math.floor(Math.random() * 1000), by: me.name, uid: me.uid }, cmd));
+    audit('cmd_' + cmd.action, detail, true);
     setNotice(okText, 'ok'); fastUntil = Date.now() + 8000; refresh();
   } catch (e) { setNotice('Could not reach the cloud: ' + e.message, 'err'); }
 }
@@ -476,12 +752,13 @@ function sendRefill(key) {
   const pin = getPin();
   if (!pin) { setNotice('Enter the control PIN first.', 'err'); $('pin').focus(); return; }
   const name = (data.trucks[key] || {}).name || key;
-  send({ action: 'refill', truck: key, pin }, 'Refill for ' + name + ' sent. Waiting for the station.');
+  send({ action: 'refill', truck: key, pin }, 'Refill for ' + name + ' sent. Waiting for the station.', 'Refill ' + name);
 }
 
 /* ---------- polling ---------- */
+let lastAdminLoad = 0;
 async function refresh() {
-  if (!backend) return;
+  if (!backend || !me) return;
   try {
     const d = await backend.readAll();
     failures = 0; data = d;
@@ -495,60 +772,332 @@ async function refresh() {
     online = !!seen && (Date.now() - lastSeenLocal < 15000);
     $('cloudDot').className = 'dot good'; $('cloudTxt').textContent = 'Cloud connected';
     renderTrucks(); renderStation(); renderLog();
+    if (me.role === 'admin' && Date.now() - lastAdminLoad > 8000) loadAdmin();
   } catch (e) {
     failures++; online = false;
+    if (/HTTP 40[13]/.test(e.message) && failures >= 2) { doSignOut('', 'Your session has ended or this account was disabled. Please sign in again.'); return; }
     $('cloudDot').className = 'dot bad'; $('cloudTxt').textContent = 'Cloud unreachable';
     renderStation();
   }
 }
 function schedule() {
   clearTimeout(pollTimer);
-  const delay = Date.now() < fastUntil ? 700 : POLL_MS;
-  pollTimer = setTimeout(async () => { if (!document.hidden) await refresh(); schedule(); }, delay);
+  const delayMs = Date.now() < fastUntil ? 700 : POLL_MS;
+  pollTimer = setTimeout(async () => { if (!document.hidden) await refresh(); if (me) schedule(); }, delayMs);
 }
-document.addEventListener('visibilitychange', () => { if (!document.hidden && backend) refresh(); });
+document.addEventListener('visibilitychange', () => { if (!document.hidden && backend && me) refresh(); });
 
-/* ---------- screens ---------- */
-function start(c) {
-  cfg = c; document.body.classList.toggle('demo', !!c.demo);
-  backend = c.demo ? makeDemo() : makeFirebase(c.dbUrl, c.auth);
-  $('where').textContent = c.demo ? 'simulated station' : new URL(c.dbUrl).host;
-  $('connect').hidden = true; $('app').hidden = false;
+/* ---------- admin: audit trail + users ---------- */
+const ACTION_LABEL = {
+  login: 'Signed in', logout: 'Signed out', auto_logout: 'Signed out (idle)', register: 'Registered, phone verified', password_reset: 'Password reset by SMS code',
+  cmd_refill: 'Refill requested', cmd_drain: 'Drain requested', cmd_stop: 'Stop requested', set_level: 'Level set by hand',
+  user_disable: 'Account disabled', user_enable: 'Account enabled', role_change: 'Role changed',
+  remote_refill: 'Station: refill command', remote_drain: 'Station: drain command', remote_stop: 'Station: stop command',
+  rfid_refill: 'Card refill', remote_refill_result: 'Remote refill result', station_online: 'Station came online'
+};
+const GROUPS = {
+  access: (e) => ['login', 'logout', 'auto_logout', 'register', 'password_reset'].includes(e.action),
+  cmd: (e) => /^cmd_/.test(e.action) || e.action === 'set_level',
+  station: (e) => e.role === 'station',
+  admin: (e) => /^user_/.test(e.action) || e.action === 'role_change',
+  fail: (e) => e.ok === false
+};
+let auditRows = [], userRows = {}, adminTab = 'audit';
+const fmtTime = (t) => t ? new Date(t).toLocaleString([], { dateStyle: 'medium', timeStyle: 'medium' }) : '';
+function badge(text, cls) { const b = document.createElement('span'); b.className = 'badge ' + (cls || ''); b.textContent = text; return b; }
+
+async function loadAdmin() {
+  lastAdminLoad = Date.now();
+  try {
+    if (adminTab === 'audit') {
+      const o = await backend.listAudit(200);
+      auditRows = Object.keys(o).sort().reverse().map((k) => Object.assign({ _k: k }, o[k]));
+      renderAudit();
+    } else { userRows = await backend.listUsers(); renderUsers(); }
+    $('adminHint').textContent = '';
+  } catch (e) { $('adminHint').textContent = 'Could not load: ' + e.message; }
+}
+function filteredAudit() {
+  const f = $('aFilter').value, q = $('aSearch').value.trim().toLowerCase();
+  return auditRows.filter((e) => (f === 'all' || GROUPS[f](e)) && (!q || ((e.name || '') + ' ' + (e.detail || '') + ' ' + (ACTION_LABEL[e.action] || e.action)).toLowerCase().includes(q)));
+}
+function renderAudit() {
+  const ul = $('auditList'); ul.textContent = '';
+  const rows = filteredAudit();
+  $('noAudit').hidden = rows.length > 0;
+  rows.forEach((e) => {
+    const li = document.createElement('li');
+    const when = document.createElement('span'); when.className = 'when mono'; when.textContent = fmtTime(e.t);
+    const what = document.createElement('span'); what.className = 'what';
+    const b = document.createElement('b'); b.textContent = ACTION_LABEL[e.action] || e.action;
+    what.append(b);
+    const who = e.role === 'station' ? (e.name ? 'requested by ' + e.name : '') : (e.name || 'unknown');
+    if (who) what.append(document.createTextNode(' · ' + who + ' '));
+    if (e.role === 'station') what.append(badge('station', 'station')); else if (e.role === 'admin') what.append(badge('admin', 'admin'));
+    if (e.detail) { const d = document.createElement('span'); d.className = 'det'; d.textContent = e.detail; what.append(d); }
+    const res = document.createElement('span'); res.className = 'res ' + (e.ok === false ? 'bad' : 'ok'); res.textContent = e.ok === false ? 'Rejected' : 'OK';
+    li.append(when, what, res); ul.appendChild(li);
+  });
+}
+function renderUsers() {
+  const ul = $('userList'); ul.textContent = '';
+  const ids = Object.keys(userRows).sort((a, b) => (userRows[a].createdAt || 0) - (userRows[b].createdAt || 0));
+  $('noUsers').hidden = ids.length > 0;
+  ids.forEach((uid) => {
+    const u = userRows[uid], li = document.createElement('li');
+    const info = document.createElement('div');
+    const nm = document.createElement('div'); nm.textContent = u.name || '(no name)'; nm.style.fontWeight = '600'; nm.style.marginRight = '8px';
+    nm.append(' ', badge(u.role === 'admin' ? 'admin' : 'operator', u.role === 'admin' ? 'admin' : ''));
+    if (u.status !== 'active') nm.append(' ', badge('disabled', 'off'));
+    const sub = document.createElement('div'); sub.className = 'sub';
+    sub.textContent = (u.phone ? showPH(u.phone) + (u.phoneVerified ? ' (verified)' : '') : (u.email || '')) + (u.createdAt ? ' · registered ' + ago(u.createdAt) : '');
+    info.append(nm, sub);
+    const acts = document.createElement('div'); acts.className = 'acts';
+    if (uid === me.uid) { const y = document.createElement('span'); y.className = 'hint'; y.textContent = 'This is you'; acts.append(y); }
+    else {
+      const mk = (label, fn) => { const bt = document.createElement('button'); bt.className = 'btn line sm'; bt.type = 'button'; bt.textContent = label; bt.addEventListener('click', fn); acts.append(bt); };
+      mk(u.status === 'active' ? 'Disable' : 'Enable', () => changeUser(uid, u.status === 'active' ? { status: 'disabled' } : { status: 'active' }, u.status === 'active' ? 'user_disable' : 'user_enable'));
+      mk(u.role === 'admin' ? 'Make operator' : 'Make admin', () => changeUser(uid, { role: u.role === 'admin' ? 'operator' : 'admin' }, 'role_change'));
+    }
+    li.append(info, acts); ul.appendChild(li);
+  });
+}
+async function changeUser(uid, patch, action) {
+  const u = userRows[uid]; const who = (u.name || uid) + (u.phone ? ' (' + showPH(u.phone) + ')' : '');
+  const msg = action === 'role_change' ? 'Make ' + who + ' an ' + patch.role + '?' : (patch.status === 'disabled' ? 'Disable ' + who + '? They will be signed out and cannot sign in again until you enable them.' : 'Enable ' + who + '?');
+  if (!window.confirm(msg)) return;
+  try {
+    await backend.patchUser(uid, patch);
+    await audit(action, who + (patch.role ? ' is now ' + patch.role : ''));
+    loadAdmin();
+  } catch (e) { $('adminHint').textContent = 'Could not save: ' + e.message; }
+}
+function setAdminTab(t) {
+  adminTab = t;
+  $('tabAudit').classList.toggle('on', t === 'audit'); $('tabUsers').classList.toggle('on', t === 'users');
+  $('auditView').hidden = t !== 'audit'; $('usersView').hidden = t !== 'users';
+  loadAdmin();
+}
+$('tabAudit').addEventListener('click', () => setAdminTab('audit'));
+$('tabUsers').addEventListener('click', () => setAdminTab('users'));
+$('aFilter').addEventListener('change', renderAudit);
+$('aSearch').addEventListener('input', renderAudit);
+$('aExport').addEventListener('click', () => {
+  const q = (v) => '"' + String(v == null ? '' : v).replace(/"/g, '""') + '"';
+  const lines = [['time', 'who', 'role', 'action', 'detail', 'result'].join(',')].concat(filteredAudit().map((e) => [q(e.t ? new Date(e.t).toISOString() : ''), q(e.name), q(e.role), q(ACTION_LABEL[e.action] || e.action), q(e.detail), q(e.ok === false ? 'rejected' : 'ok')].join(',')));
+  const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([lines.join('\n')], { type: 'text/csv' })); a.download = 'aquadock-audit.csv'; a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+});
+
+/* ---------- session ---------- */
+async function enterApp(uid, expectedRole, interactive) {
+  const p = await backend.getUser(uid);
+  if (!p) throw new Error('NOPROFILE');
+  if (p.status !== 'active') throw new Error('DISABLED');
+  if (expectedRole && p.role !== expectedRole) throw new Error(p.role === 'admin' ? 'WRONGTAB_ADMIN' : 'WRONGTAB_OP');
+  me = Object.assign({}, p, { uid });
+  const admin = me.role === 'admin';
+  $('whoName').textContent = me.name || 'Signed in';
+  const wr = $('whoRole'); wr.textContent = admin ? 'Admin' : 'Operator'; wr.className = 'badge' + (admin ? ' admin' : '');
+  $('adminPanel').hidden = !admin;
+  lastSeenValue = null; lastAdminLoad = 0; adminTab = 'audit'; setAdminTabUi();
+  show('app');
   try { $('pin').value = sessionStorage.getItem('ws.pin') || ''; } catch (e) {}
-  refresh(); schedule();
+  if (interactive) await audit('login', 'Signed in');
+  resetIdle(); refresh(); schedule();
+}
+function setAdminTabUi() { $('tabAudit').classList.add('on'); $('tabUsers').classList.remove('on'); $('auditView').hidden = false; $('usersView').hidden = true; }
+async function doSignOut(reason, notice) {
+  if (!me) return;
+  if (reason) await audit(reason, reason === 'auto_logout' ? 'No activity for 15 minutes' : 'Signed out');
+  me = null; clearTimeout(pollTimer); clearTimeout(idleT);
+  try { await auth.signOut(); } catch (e) {}
+  Object.keys(cards).forEach((k) => { cards[k].root.remove(); delete cards[k]; });
+  data = { station: {}, trucks: {}, log: {} };
+  showLogin(notice);
+}
+const IDLE_MS = 15 * 60 * 1000; let idleT = null, lastActive = 0;
+function resetIdle() { clearTimeout(idleT); if (me) idleT = setTimeout(() => doSignOut('auto_logout', 'You were signed out after 15 minutes without activity.'), IDLE_MS); }
+['click', 'keydown', 'pointermove', 'touchstart'].forEach((ev) => document.addEventListener(ev, () => { if (me && Date.now() - lastActive > 5000) { lastActive = Date.now(); resetIdle(); } }, { passive: true }));
+$('signOutBtn').addEventListener('click', () => doSignOut('logout', ''));
+
+/* ---------- sign-in / register / reset screens ---------- */
+const FORMS = ['signinForm', 'regForm', 'resetForm', 'codeForm'];
+let roleTab = 'operator', flow = null, resendTimer = null;
+function show(which) { ['connect', 'bootmsg', 'login', 'app'].forEach((id) => { $(id).hidden = id !== which; }); }
+function view(name) { FORMS.forEach((f) => { $(f).hidden = f !== name; }); $('roleTabs').hidden = name !== 'signinForm'; ['siErr', 'rgErr', 'rsErr', 'cdErr'].forEach((i) => { $(i).textContent = ''; }); }
+function showLogin(notice) {
+  show('login'); view('signinForm'); flow = null;
+  $('siPass').value = ''; $('siErr').textContent = ''; $('siOk').textContent = notice || '';
+  $('demoHint').hidden = !(cfg && cfg.demo);
+  setRoleTab(roleTab);
+}
+function setRoleTab(r) {
+  roleTab = r;
+  $('tabOp').classList.toggle('on', r === 'operator'); $('tabAd').classList.toggle('on', r === 'admin');
+  $('siUserLabel').textContent = r === 'admin' ? 'Email or mobile number' : 'Mobile number';
+  $('siUser').placeholder = r === 'admin' ? 'name@example.com' : '0917 123 4567';
+  $('siUser').inputMode = r === 'admin' ? 'email' : 'tel';
+  $('opLinks').hidden = r !== 'operator';
+}
+$('tabOp').addEventListener('click', () => setRoleTab('operator'));
+$('tabAd').addEventListener('click', () => setRoleTab('admin'));
+$('toRegister').addEventListener('click', () => { view('regForm'); $('rgName').focus(); });
+$('toReset').addEventListener('click', () => { view('resetForm'); $('rsPhone').focus(); });
+document.querySelectorAll('[data-back]').forEach((b) => b.addEventListener('click', () => { flow = null; showLogin(); }));
+$('cdBack').addEventListener('click', () => { hideSms(); view(flow && flow.type === 'reset' ? 'resetForm' : 'regForm'); });
+
+const AUTH_MSG = {
+  'auth/invalid-credential': 'Wrong number or password.', 'auth/wrong-password': 'Wrong number or password.', 'auth/user-not-found': 'Wrong number or password.', 'auth/invalid-login-credentials': 'Wrong number or password.',
+  'auth/too-many-requests': 'Too many attempts. Wait a few minutes and try again.',
+  'auth/invalid-phone-number': 'That mobile number was not accepted.',
+  'auth/invalid-verification-code': 'That code is not right. Check the text message and try again.',
+  'auth/code-expired': 'That code has expired. Send a new one.', 'auth/session-expired': 'That code has expired. Send a new one.',
+  'auth/quota-exceeded': 'The SMS limit for this project was reached. Try again later or ask the administrator.',
+  'auth/operation-not-allowed': 'This sign-in method is not turned on in Firebase (Authentication > Sign-in method).',
+  'auth/unauthorized-domain': 'This website address is not in the Firebase "Authorized domains" list.',
+  'auth/network-request-failed': 'No internet connection.', 'app/offline': 'Could not load the sign-in service. Check the internet connection.',
+  'auth/captcha-check-failed': 'The robot check failed. Reload the page and try again.', 'auth/requires-recent-login': 'Please verify your number again.',
+  'auth/weak-password': 'Choose a longer password (at least 8 characters).'
+};
+function authError(e) {
+  const m = String((e && e.message) || '');
+  if (m === 'NOPROFILE') return 'No AquaDock account for this login. New operators register first.';
+  if (m === 'DISABLED') return 'This account is disabled. Ask an administrator to enable it.';
+  if (m === 'WRONGTAB_ADMIN') return 'This is an admin account. Use the Admin tab.';
+  if (m === 'WRONGTAB_OP') return 'This is an operator account. Use the Operator tab.';
+  if (/HTTP 40[13]/.test(m)) return 'The database refused access. Check that database.rules.json is published and that this account exists.';
+  return (e && AUTH_MSG[e.code]) || ('Something went wrong (' + ((e && (e.code || e.message)) || 'unknown') + ').');
+}
+function busy(btn, on, label) { btn.disabled = on; if (label) btn.textContent = on ? label.on : label.off; }
+
+$('signinForm').addEventListener('submit', async (ev) => {
+  ev.preventDefault();
+  const err = $('siErr'); err.textContent = ''; $('siOk').textContent = '';
+  const raw = $('siUser').value.trim(), pw = $('siPass').value;
+  if (!raw || !pw) { err.textContent = 'Enter your ' + (roleTab === 'admin' ? 'email or mobile number' : 'mobile number') + ' and your password.'; return; }
+  let email;
+  if (roleTab === 'admin' && raw.includes('@')) email = raw.toLowerCase();
+  else { const ph = normPH(raw); if (!ph) { err.textContent = 'That is not a Philippine mobile number. Use the form 0917 123 4567.'; return; } email = phoneEmail(ph); }
+  const btn = $('siBtn'); busy(btn, true, { on: 'Signing in...', off: 'Sign in' });
+  try { const r = await auth.signInEmail(email, pw); await enterApp(r.uid, roleTab, true); }
+  catch (e) { try { await auth.signOut(); } catch (x) {} err.textContent = authError(e); }
+  finally { busy(btn, false, { on: '', off: 'Sign in' }); }
+});
+
+function startResendCooldown() {
+  const b = $('cdResend'); let n = 30; clearInterval(resendTimer); b.disabled = true;
+  const tick = () => { b.textContent = n > 0 ? 'Send a new code (' + n + ')' : 'Send a new code'; if (n-- <= 0) { clearInterval(resendTimer); b.disabled = false; } };
+  tick(); resendTimer = setInterval(tick, 1000);
+}
+async function requestCode(btn, errEl, label) {
+  busy(btn, true, { on: 'Sending code...', off: label });
+  try {
+    await auth.sendCode(flow.phone);
+    $('codeSent').textContent = 'We sent a 6-digit code to ' + showPH(flow.phone) + '. It can take a minute to arrive.';
+    $('cdCode').value = ''; view('codeForm'); startResendCooldown(); $('cdCode').focus();
+  } catch (e) { errEl.textContent = authError(e); }
+  finally { busy(btn, false, { on: '', off: label }); }
+}
+$('regForm').addEventListener('submit', (ev) => {
+  ev.preventDefault();
+  const err = $('rgErr'); err.textContent = '';
+  const name = $('rgName').value.trim().replace(/\s+/g, ' '), phone = normPH($('rgPhone').value), pw = $('rgPass').value;
+  if (name.length < 2) { err.textContent = 'Enter your full name.'; return; }
+  if (!phone) { err.textContent = 'That is not a Philippine mobile number. Use the form 917 123 4567.'; return; }
+  if (pw.length < 8) { err.textContent = 'The password needs at least 8 characters.'; return; }
+  if (pw !== $('rgPass2').value) { err.textContent = 'The two passwords are not the same.'; return; }
+  flow = { type: 'register', name, phone, pw };
+  requestCode($('rgBtn'), err, 'Send verification code');
+});
+$('resetForm').addEventListener('submit', (ev) => {
+  ev.preventDefault();
+  const err = $('rsErr'); err.textContent = '';
+  const phone = normPH($('rsPhone').value), pw = $('rsPass').value;
+  if (!phone) { err.textContent = 'That is not a Philippine mobile number. Use the form 917 123 4567.'; return; }
+  if (pw.length < 8) { err.textContent = 'The password needs at least 8 characters.'; return; }
+  if (pw !== $('rsPass2').value) { err.textContent = 'The two passwords are not the same.'; return; }
+  flow = { type: 'reset', phone, pw };
+  requestCode($('rsBtn'), err, 'Send verification code');
+});
+$('cdResend').addEventListener('click', () => requestCode($('cdResend'), $('cdErr'), 'Send a new code'));
+$('codeForm').addEventListener('submit', async (ev) => {
+  ev.preventDefault();
+  const err = $('cdErr'); err.textContent = '';
+  const code = $('cdCode').value.replace(/\D/g, '');
+  if (code.length !== 6) { err.textContent = 'Enter the 6 digits from the text message.'; return; }
+  if (!flow) { showLogin(); return; }
+  const btn = $('cdBtn'); busy(btn, true, { on: 'Checking...', off: 'Verify' });
+  try {
+    const u = await auth.confirmCode(code);               /* the phone number is now proven to belong to this person */
+    const existing = await backend.getUser(u.uid);
+    if (flow.type === 'register') {
+      if (existing) { try { await auth.signOut(); } catch (x) {} flow = null; showLogin(); $('siErr').textContent = 'This mobile number is already registered. Sign in instead.'; return; }
+      await auth.linkPassword(flow.phone, flow.pw);
+      await backend.createUser(u.uid, { name: flow.name, phone: flow.phone, role: 'operator', status: 'active', phoneVerified: true, createdAt: STAMP });
+      roleTab = 'operator';
+      me = null;
+      await enterApp(u.uid, 'operator', false);
+      await audit('register', 'New operator ' + flow.name + ' (' + showPH(flow.phone) + '), phone verified by SMS code');
+      await audit('login', 'Signed in after registering');
+    } else {
+      if (!existing) { try { await auth.signOut(); } catch (x) {} flow = null; showLogin(); $('siErr').textContent = 'No account was found for that number. Register as a new operator instead.'; return; }
+      await auth.setPassword(flow.pw);
+      me = { uid: u.uid, name: existing.name, role: existing.role };
+      await audit('password_reset', 'Password changed after SMS verification');
+      me = null; try { await auth.signOut(); } catch (x) {}
+      flow = null; showLogin('Password changed. Sign in with the new password.');
+    }
+  } catch (e) { err.textContent = authError(e); }
+  finally { busy(btn, false, { on: '', off: 'Verify' }); }
+});
+
+/* ---------- connect screen ---------- */
+async function start(c) {
+  cfg = c; document.body.classList.toggle('demo', !!c.demo); show('bootmsg');
+  try { auth = c.demo ? makeDemoAuth() : await makeFirebaseAuth(c); }
+  catch (e) { showConnect(); const er = $('connectErr'); er.textContent = authError(e); er.hidden = false; return; }
+  backend = c.demo ? makeDemo() : makeFirebase(c.dbUrl, () => auth.token());
+  $('where').textContent = c.demo ? 'simulated station' : new URL(c.dbUrl).host;
+  const u = await auth.restore();
+  if (u) { try { await enterApp(u.uid, null, false); return; } catch (e) { try { await auth.signOut(); } catch (x) {} } }
+  showLogin();
 }
 function showConnect() {
-  clearTimeout(pollTimer); backend = null;
+  clearTimeout(pollTimer); clearTimeout(idleT); me = null; backend = null; auth = null;
   Object.keys(cards).forEach((k) => { cards[k].root.remove(); delete cards[k]; });
-  $('app').hidden = true; $('connect').hidden = false; document.body.classList.remove('demo');
-  const c = loadCfg(); if (c && !c.demo) { $('dbUrl').value = c.dbUrl || ''; $('dbAuth').value = c.auth || ''; }
+  show('connect'); document.body.classList.remove('demo');
+  const c = loadCfg(); if (c && !c.demo) { $('dbUrl').value = c.dbUrl || ''; $('apiKey').value = c.apiKey || ''; }
 }
 $('connectForm').addEventListener('submit', async (ev) => {
   ev.preventDefault();
   const err = $('connectErr'); err.hidden = true;
-  let u = $('dbUrl').value.trim();
+  const u = $('dbUrl').value.trim().replace(/\/+$/, ''), key = $('apiKey').value.trim();
   if (!/^https:\/\/.+/.test(u)) { err.textContent = 'The address must start with https://'; err.hidden = false; return; }
-  const c = { dbUrl: u.replace(/\/+$/, ''), auth: $('dbAuth').value.trim() };
-  try { await makeFirebase(c.dbUrl, c.auth).ping(); }
-  catch (e) { err.textContent = 'Could not read that database (' + e.message + '). Check the address and that the database rules allow access.'; err.hidden = false; return; }
+  if (key.length < 20) { err.textContent = 'Paste the Web API key from Firebase project settings (it starts with AIza).'; err.hidden = false; return; }
+  try {
+    const r = await fetch(u + '/.json?shallow=true', { cache: 'no-store' });
+    if (![200, 401, 403].includes(r.status)) throw new Error('HTTP ' + r.status);
+  } catch (e) { err.textContent = 'Could not reach that database (' + e.message + '). Check the address.'; err.hidden = false; return; }
+  const c = { dbUrl: u, apiKey: key };
   saveCfg(c); start(c);
 });
 $('demoBtn').addEventListener('click', () => start({ demo: true }));
-$('settingsBtn').addEventListener('click', () => { clearCfg(); showConnect(); });
+$('changeDb').addEventListener('click', () => { clearCfg(); showConnect(); });
 $('pin').addEventListener('input', () => { try { sessionStorage.setItem('ws.pin', $('pin').value); } catch (e) {} });
-$('stopBtn').addEventListener('click', () => send({ action: 'stop' }, 'Stop sent.'));
+$('stopBtn').addEventListener('click', () => send({ action: 'stop' }, 'Stop sent.', 'Stop now'));
 $('drainBtn').addEventListener('click', () => {
   const pin = getPin();
   if (!pin) { setNotice('Enter the control PIN first.', 'err'); $('pin').focus(); return; }
-  send({ action: 'drain', pin }, 'Drain sent. Waiting for the station.');
+  send({ action: 'drain', pin }, 'Drain sent. Waiting for the station.', 'Drain cup');
 });
 
 /* tick the "x ago" labels between polls */
-setInterval(() => { if (backend && !document.hidden) { renderStation(); Object.keys(cards).forEach((k) => { const tk = data.trucks[k]; if (tk && tk.levelUpdated) cards[k].age.textContent = 'updated ' + ago(tk.levelUpdated); }); } }, 5000);
+setInterval(() => { if (backend && me && !document.hidden) { renderStation(); Object.keys(cards).forEach((k) => { const tk = data.trucks[k]; if (tk && tk.levelUpdated) cards[k].age.textContent = 'updated ' + ago(tk.levelUpdated); }); } }, 5000);
 
 (function boot() {
   const c = loadCfg();
-  if (c && c.dbUrl) start(c); else showConnect();
+  if (c && c.dbUrl && c.apiKey) start(c); else showConnect();
 })();
 </script>
 </body>
