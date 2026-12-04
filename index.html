@@ -194,6 +194,27 @@ a, .linkbtn { color: var(--water); cursor: pointer; background: none; border: 0;
 #userList .sub { color: var(--muted); font-size: 12.5px; }
 #userList .acts { display: flex; gap: 6px; flex-wrap: wrap; }
 .btn.sm { padding: 5px 10px; font-size: 13px; }
+
+/* firefighter view + operator request panel */
+.ffwrap { max-width: 680px; margin: 16px auto 0; width: 100%; display: flex; flex-direction: column; gap: 16px; }
+.ffwrap label { display: flex; flex-direction: column; gap: 5px; font-size: 13px; color: var(--muted); }
+.stsel, #ffTruck { background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 7px 9px; color: var(--fg); font: inherit; font-size: 14px; min-width: 0; }
+.stlist { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 10px; }
+.stbtn { text-align: left; background: var(--surface-2); border: 1px solid var(--line); border-radius: 10px; padding: 12px; cursor: pointer; display: flex; flex-direction: column; gap: 3px; color: var(--fg); font: inherit; }
+.stbtn.on { border-color: var(--water); box-shadow: 0 0 0 2px var(--water) inset; }
+.stbtn:disabled { opacity: .5; cursor: not-allowed; }
+.stbtn .nm { font-weight: 600; } .stbtn .loc { font-size: 13px; color: var(--muted); }
+.stbtn .st { font-size: 12.5px; display: flex; gap: 6px; align-items: center; margin-top: 3px; }
+.steps { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 9px; counter-reset: s; }
+.steps li { display: flex; gap: 10px; align-items: center; color: var(--muted); font-size: 14px; }
+.steps li::before { counter-increment: s; content: counter(s); width: 24px; height: 24px; border-radius: 50%; border: 1px solid var(--line); display: grid; place-items: center; font-size: 12px; font-family: var(--mono); flex: none; background: var(--surface-2); }
+.steps li.done { color: var(--fg); } .steps li.done::before { content: "\2713"; background: var(--good); color: var(--btn-fg); border-color: var(--good); }
+.steps li.now { color: var(--fg); font-weight: 600; } .steps li.now::before { background: var(--water); color: var(--btn-fg); border-color: var(--water); }
+.steps li.bad { color: var(--bad); font-weight: 600; } .steps li.bad::before { content: "!"; background: var(--bad); color: var(--btn-fg); border-color: var(--bad); }
+.ffbig { font-size: 17px; font-weight: 500; margin: 16px 0 4px; }
+#reqPanel { border: 2px solid var(--warn); margin-top: 16px; }
+#reqPanel.ok { border-color: var(--good); }
+.reqtext { font-size: 16px; font-weight: 500; margin-bottom: 12px; }
 </style>
 </head>
 <body>
@@ -225,6 +246,7 @@ a, .linkbtn { color: var(--water); cursor: pointer; background: none; border: 0;
   <div class="panel authbox">
     <div class="tabs" role="tablist" id="roleTabs">
       <button class="tab on" type="button" id="tabOp" role="tab">Operator</button>
+      <button class="tab" type="button" id="tabFf" role="tab">Firefighter</button>
       <button class="tab" type="button" id="tabAd" role="tab">Admin</button>
     </div>
 
@@ -245,7 +267,7 @@ a, .linkbtn { color: var(--water); cursor: pointer; background: none; border: 0;
     </form>
 
     <form id="regForm" novalidate hidden>
-      <h2 style="font-size:16px">Register a new operator</h2>
+      <h2 style="font-size:16px" id="rgTitle">Register a new operator</h2>
       <p class="hint">Use your Gmail address. We email you a verification link. After you verify it, an admin must approve your account before you can sign in.</p>
       <label for="rgName">Full name<input id="rgName" type="text" autocomplete="name" placeholder="Juan Dela Cruz"></label>
       <label for="rgEmail">Gmail address<input id="rgEmail" type="email" autocomplete="email" inputmode="email" placeholder="name@gmail.com"></label>
@@ -277,7 +299,7 @@ a, .linkbtn { color: var(--water); cursor: pointer; background: none; border: 0;
       </div>
     </form>
   </div>
-  <p class="hint" id="demoHint" hidden>Demo accounts live in this browser only. Admin: <span class="mono">admin@aquadock.demo</span> / <span class="mono">admin123</span>. To try operator registration, use any name@gmail.com address: a demo email with the verification link appears on screen instead of being sent.</p>
+  <p class="hint" id="demoHint" hidden>Demo accounts live in this browser only. Admin: <span class="mono">admin@aquadock.demo</span> / <span class="mono">admin123</span>. Operator (Water Station 1): <span class="mono">operator@aquadock.demo</span> / <span class="mono">operator123</span>. Firefighter: <span class="mono">firefighter@aquadock.demo</span> / <span class="mono">fire123</span>. The demo station lives in this tab, so to see both sides sign out and sign in again as the other role. To try operator registration, use any name@gmail.com address: a demo email with the verification link appears on screen instead of being sent.</p>
   <p class="hint"><button class="linkbtn" type="button" id="changeDb">Use a different database</button></p>
 </section>
 <div id="mailToast" hidden></div>
@@ -287,12 +309,55 @@ a, .linkbtn { color: var(--water); cursor: pointer; background: none; border: 0;
     <div class="brand"><h1>AquaDock</h1><span id="where" class="mono"></span><span class="demo-tag">DEMO</span></div>
     <div class="pills">
       <span class="pill"><i class="dot" id="cloudDot"></i><span id="cloudTxt">Connecting</span></span>
-      <span class="pill"><i class="dot" id="stnDot"></i><span id="stnTxt">Station</span></span>
+      <select class="stsel" id="stationSel" aria-label="Water station" hidden></select>
+      <button class="ghost" id="alertBtn" type="button" hidden>Enable alerts</button>
+      <span class="pill" id="stnPill"><i class="dot" id="stnDot"></i><span id="stnTxt">Station</span></span>
       <span class="who"><span id="whoName"></span><span class="badge" id="whoRole"></span><button class="ghost" id="signOutBtn" type="button">Sign out</button></span>
     </div>
   </header>
 
-  <main>
+  <section class="panel" id="reqPanel" hidden>
+    <div class="head"><h2>Firefighter refill request</h2><span class="hint" id="reqAge"></span></div>
+    <p class="reqtext" id="reqText"></p>
+    <div class="pinrow" id="reqActs">
+      <input id="reqPin" type="password" inputmode="numeric" autocomplete="off" placeholder="PIN" aria-label="Control PIN">
+      <button class="btn" id="reqOk" type="button">Confirm &amp; open Valve 2</button>
+      <button class="btn line" id="reqNo" type="button">Decline</button>
+    </div>
+    <p class="hint" id="reqHint" style="margin-top:8px"></p>
+  </section>
+
+  <div id="ffView" class="ffwrap" hidden>
+    <section class="panel" id="ffNewPanel">
+      <div class="head"><h2>Refill my truck</h2><span class="hint">Pick a water station</span></div>
+      <div style="display:flex;flex-direction:column;gap:14px">
+        <label for="ffTruck">Your truck<select id="ffTruck"></select></label>
+        <p class="hint" id="ffTruckInfo"></p>
+        <div><div class="label" style="margin-bottom:8px">Water station</div><div class="stlist" id="ffStations"></div><p class="empty" id="ffNoSt" hidden>No water stations found yet. They appear after a station connects.</p></div>
+        <button class="btn" id="ffRequest" type="button">Request refill</button>
+        <p id="ffNote" role="status" class="hint"></p>
+      </div>
+    </section>
+    <section class="panel" id="ffReqPanel" hidden>
+      <div class="head"><h2 id="ffReqTitle">My request</h2><span class="hint mono" id="ffReqAge"></span></div>
+      <ol class="steps" id="ffSteps">
+        <li>Request sent to the station operator</li>
+        <li>Operator confirmed: Valve 2 opens</li>
+        <li>Truck arrives: scan your RFID card</li>
+        <li>Valve 1 and the pump fill your tank</li>
+        <li>Done</li>
+      </ol>
+      <p class="ffbig" id="ffMsg"></p>
+      <div class="bar" id="ffBarWrap" hidden><i id="ffBar"></i></div>
+      <div class="btnrow" style="margin-top:12px">
+        <button class="btn danger" id="ffCancel" type="button">Cancel request</button>
+        <button class="btn line" id="ffScan" type="button" hidden>Simulate RFID scan (demo)</button>
+        <button class="btn" id="ffNew" type="button" hidden>Request another refill</button>
+      </div>
+    </section>
+  </div>
+
+  <main id="opMain">
     <section class="panel">
       <div class="head"><h2>Truck tanks</h2><span class="hint">Live, updates every 2 seconds</span></div>
       <div id="trucks"></div>
@@ -311,9 +376,10 @@ a, .linkbtn { color: var(--water); cursor: pointer; background: none; border: 0;
           <div class="pinrow">
             <label class="label" for="pin">Control PIN</label>
             <input id="pin" type="password" inputmode="numeric" autocomplete="off" placeholder="PIN">
-            <span class="hint">Needed to start a refill or drain.</span>
+            <span class="hint">Needed to confirm, refill or drain.</span>
           </div>
           <div class="btnrow">
+            <button class="btn" id="confirmBtn" type="button">Confirm</button>
             <button class="btn danger" id="stopBtn" type="button">Stop now</button>
             <button class="btn line" id="drainBtn" type="button">Drain cup</button>
           </div>
@@ -359,11 +425,14 @@ a, .linkbtn { color: var(--water); cursor: pointer; background: none; border: 0;
 <script>
 /* ============================================================
    Data layout in Firebase (shared with water_station_cloud.ino)
-   /station/status   written by ESP32: state, message, truck, givenL, targetL, cupL, rssi, lastScan, lastSeen
-   /station/command  written by this site: id, action (refill|stop|drain), truck, pin
+   /stations/<sid>/info     written by the station: name, location
+   /stations/<sid>/status   written by ESP32: state, message, truck, givenL, targetL, cupL, rssi, lastScan, lastSeen
+   /stations/<sid>/command  written by operators: id, action (refill|confirm|stop|drain), truck, pin
+   /stations/<sid>/request  firefighter refill request: id, uid, name, truck, truckName, status
+                            (pending > approved > completed | failed | expired | cancelled | declined), t, note, givenL
    /trucks/<key>     name, capacityL, level (percent), levelUpdated   (truck ESP32 or this site writes level)
-   /log/<pushId>     t, truck, givenL, result, source, msg
-   /users/<uid>      name, email, role (operator|admin), status (pending|active|disabled), emailVerified, createdAt
+   /log/<pushId>     t, station, truck, givenL, result, source, msg
+   /users/<uid>      name, email, role (operator|firefighter|admin), station (operators), status (pending|active|disabled), emailVerified, createdAt
    /audit/<pushId>   t, uid, name, role (admin|operator|station), action, detail, ok   (append-only)
    ============================================================ */
 const LS_KEY = 'waterStation.cfg.v1';
@@ -405,14 +474,16 @@ function makeFirebase(baseUrl, getToken) {
   }
   return {
     async readAll() {
-      const [station, trucks, log] = await Promise.all([
-        req('/station', 'GET'),
+      const [stations, trucks, log] = await Promise.all([
+        req('/stations', 'GET'),
         req('/trucks', 'GET'),
         req('/log', 'GET', undefined, { orderBy: '"$key"', limitToLast: '8' })
       ]);
-      return { station: station || {}, trucks: trucks || {}, log: log || {} };
+      return { stations: stations || {}, trucks: trucks || {}, log: log || {} };
     },
-    sendCommand(cmd) { return req('/station/command', 'PUT', cmd); },
+    sendCommand(sid, cmd) { return req('/stations/' + encodeURIComponent(sid) + '/command', 'PUT', cmd); },
+    setRequest(sid, r) { return req('/stations/' + encodeURIComponent(sid) + '/request', 'PUT', r); },
+    patchRequest(sid, patch) { return req('/stations/' + encodeURIComponent(sid) + '/request', 'PATCH', patch); },
     setLevel(key, pct) { return req('/trucks/' + encodeURIComponent(key), 'PATCH', { level: pct, levelUpdated: Date.now() }); },
     getUser(uid) { return req('/users/' + encodeURIComponent(uid), 'GET'); },
     createUser(uid, obj) { return req('/users/' + encodeURIComponent(uid), 'PUT', obj); },
@@ -477,7 +548,14 @@ const DEMO_KEY = 'aquadock.demo.v1', DEMO_PIN = '1234';
 const DS = (function () {
   let st = null;
   try { st = JSON.parse(localStorage.getItem(DEMO_KEY)); } catch (e) {}
+  const seedUsers = () => {
+    st.users['demo-operator'] = st.users['demo-operator'] || { name: 'Demo Operator', role: 'operator', status: 'active', email: 'operator@aquadock.demo', station: 'S1', createdAt: Date.now() };
+    st.users['demo-firefighter'] = st.users['demo-firefighter'] || { name: 'Demo Firefighter', role: 'firefighter', status: 'active', email: 'firefighter@aquadock.demo', createdAt: Date.now() };
+    st.creds['operator@aquadock.demo'] = st.creds['operator@aquadock.demo'] || { uid: 'demo-operator', pw: 'operator123' };
+    st.creds['firefighter@aquadock.demo'] = st.creds['firefighter@aquadock.demo'] || { uid: 'demo-firefighter', pw: 'fire123' };
+  };
   if (!st || !st.users) st = { users: { 'demo-admin': { name: 'Demo Admin', role: 'admin', status: 'active', email: 'admin@aquadock.demo', createdAt: Date.now() } }, creds: { 'admin@aquadock.demo': { uid: 'demo-admin', pw: 'admin123' } }, audit: {}, seq: 0 };
+  seedUsers();
   const save = () => { try { localStorage.setItem(DEMO_KEY, JSON.stringify(st)); } catch (e) {} };
   return { st, save };
 })();
@@ -539,47 +617,89 @@ function makeDemo() {
     T1: { name: 'TRUCK 1', capacityL: 1.0, level: 20, levelUpdated: Date.now() - 4000 },
     T2: { name: 'TRUCK 2', capacityL: 0.5, level: 62, levelUpdated: Date.now() - 9000 }
   };
-  const status = { state: 'ready', message: 'Scan truck card', truck: '', givenL: 0, targetL: 0, cupL: 1.0, rssi: -57, lastScan: '', lastSeen: Date.now() };
   const log = {};
-  let job = null, seq = 0;
+  let seq = 0;
+  const mkStation = (name, location, rssi) => ({ info: { name, location }, status: { state: 'ready', message: 'Scan truck card', truck: '', givenL: 0, targetL: 0, cupL: 1.0, rssi, lastScan: '', lastSeen: Date.now() }, job: null, request: null });
+  const stns = { S1: mkStation('Water Station 1', 'Main gate', -57), S2: mkStation('Water Station 2', 'East depot', -71) };
   const stationAudit = (action, c, detail, ok) => demoAudit({ uid: c.uid || '', name: c.by || '', role: 'station', action, detail, ok });
-  function addLog(truck, givenL, result, msg) {
-    log['L' + String(++seq).padStart(4, '0')] = { t: Date.now(), truck, givenL, result, source: 'remote', msg };
+  function addLog(sid, truck, givenL, result, msg) {
+    log['L' + String(++seq).padStart(4, '0')] = { t: Date.now(), station: sid, truck, givenL, result, source: 'remote', msg };
     demoAudit({ uid: '', name: '', role: 'station', action: 'remote_refill_result', detail: truck + ': ' + Number(givenL).toFixed(2) + ' L, ' + result, ok: result !== 'error' });
   }
-  setInterval(() => {
-    status.lastSeen = Date.now();
+  /* what the real station does: close an approved request */
+  function finishReq(o, status, note, given) { if (o.request && o.request.status === 'approved') Object.assign(o.request, { status, note, givenL: given || 0, updated: Date.now() }); }
+  const ready = (o) => { o.job = null; o.status.state = 'ready'; o.status.message = 'Scan truck card'; o.status.givenL = 0; o.status.targetL = 0; o.status.truck = ''; };
+  function tick(sid, o) {
+    const status = o.status, job = o.job; status.lastSeen = Date.now();
     if (!job) return;
     const now = Date.now();
-    if (job.phase === 'filling') {
+    if (job.phase === 'release') {                       /* Confirm: Valve 2 opens */
+      if (now - job.t0 > 1500) { job.phase = 'armed'; job.t0 = now; status.state = 'armed'; status.message = 'Valve 2 is open. Scan the truck card'; status.truck = ''; }
+    } else if (job.phase === 'armed') {
+      if (now - job.t0 > 600000) { finishReq(o, 'expired', 'Truck did not scan in time'); ready(o); }
+    } else if (job.phase === 'filling') {
       status.givenL = Math.min(job.target, status.givenL + job.target / 40);
       if (status.givenL >= job.target - 1e-6) { job.phase = 'draining'; job.t0 = now; status.state = 'draining'; status.message = 'Releasing into the truck tank'; }
     } else if (job.phase === 'draining' && now - job.t0 > 4000) {
       if (job.key) {
         const tk = trucks[job.key]; tk.level = Math.min(100, tk.level + status.givenL / tk.capacityL * 100); tk.levelUpdated = now;
-        addLog(tk.name, status.givenL, 'ok', ''); status.state = 'done'; status.message = 'Delivered ' + status.givenL.toFixed(2) + ' L';
+        addLog(sid, tk.name, status.givenL, 'ok', ''); status.state = 'done'; status.message = 'Delivered ' + status.givenL.toFixed(2) + ' L';
+        finishReq(o, 'completed', 'Float FULL', status.givenL);
       } else { status.state = 'done'; status.message = 'Cup drained'; }
       job.phase = 'done'; job.t0 = now;
-    } else if (job.phase === 'done' && now - job.t0 > 3000) { job = null; status.state = 'ready'; status.message = 'Scan truck card'; status.givenL = 0; status.targetL = 0; status.truck = ''; }
-  }, 200);
+    } else if (job.phase === 'done' && now - job.t0 > 3000) ready(o);
+  }
+  setInterval(() => { Object.keys(stns).forEach((sid) => tick(sid, stns[sid])); }, 200);
   return {
-    async readAll() { return JSON.parse(JSON.stringify({ station: { status }, trucks, log })); },
-    async sendCommand(c) {
-      const what = 'remote_' + c.action;
+    async readAll() {
+      const out = {};
+      Object.keys(stns).forEach((sid) => { const o = stns[sid]; out[sid] = { info: o.info, status: o.status }; if (o.request) out[sid].request = o.request; });
+      return JSON.parse(JSON.stringify({ stations: out, trucks, log }));
+    },
+    async sendCommand(sid, c) {
+      const o = stns[sid]; if (!o) return;
+      const status = o.status, what = 'remote_' + c.action;
       if (c.action === 'stop') {
-        if (job && job.phase === 'filling') { addLog(status.truck, status.givenL, 'stopped', 'Stopped from website'); }
-        stationAudit(what, c, job ? 'Stop accepted' : 'Stop ignored, nothing running', true);
-        job = null; status.state = 'ready'; status.message = 'Stopped'; return;
+        if (o.job && o.job.phase === 'filling') addLog(sid, status.truck, status.givenL, 'stopped', 'Stopped from website');
+        if (o.job && (o.job.phase === 'armed' || o.job.phase === 'release')) finishReq(o, 'cancelled', 'Stopped by the operator', status.givenL);
+        stationAudit(what, c, o.job ? 'Stop accepted' : 'Stop ignored, nothing running', true);
+        o.job = null; status.state = 'ready'; status.message = 'Stopped'; return;
       }
       if (c.pin !== DEMO_PIN) { status.message = 'Website command: wrong PIN'; stationAudit(what, c, 'Rejected: wrong PIN', false); return; }
-      if (job) { stationAudit(what, c, 'Rejected: station is busy', false); return; }
-      if (c.action === 'drain') { job = { phase: 'draining', t0: Date.now(), key: null }; status.state = 'draining'; status.message = 'Draining the cup'; status.truck = ''; stationAudit(what, c, 'Drain accepted', true); return; }
+      if (o.job) { stationAudit(what, c, 'Rejected: station is busy', false); return; }
+      if (c.action === 'drain') { o.job = { phase: 'draining', t0: Date.now(), key: null }; status.state = 'draining'; status.message = 'Draining the cup'; status.truck = ''; stationAudit(what, c, 'Drain accepted', true); return; }
+      if (c.action === 'confirm') {
+        const tk0 = c.truck ? trucks[c.truck] : null;
+        if (c.truck && !tk0) { stationAudit(what, c, 'Rejected: unknown truck', false); return; }
+        if (tk0 && tk0.capacityL * (100 - tk0.level) / 100 < 0.02) { status.message = 'Confirm refused: Truck is already full'; stationAudit(what, c, 'Rejected: Truck is already full', false); return; }
+        o.job = { phase: 'release', t0: Date.now(), key: c.truck || null };
+        status.state = 'starting'; status.truck = ''; status.givenL = 0; status.targetL = 0; status.message = 'Confirmed. Opening Valve 2';
+        stationAudit(what, c, tk0 ? 'Confirm accepted for ' + tk0.name : 'Confirm accepted', true);
+        return;
+      }
       const tk = trucks[c.truck]; if (!tk) { stationAudit(what, c, 'Rejected: unknown truck', false); return; }
       const need = tk.capacityL * (100 - tk.level) / 100;
-      if (need < 0.02) { status.state = 'full'; status.message = tk.name + ' is already full'; setTimeout(() => { if (!job) { status.state = 'ready'; status.message = 'Scan truck card'; } }, 3000); stationAudit(what, c, tk.name + ' is already full', true); return; }
-      job = { phase: 'filling', key: c.truck, target: Math.min(need, status.cupL) };
-      status.state = 'filling'; status.truck = tk.name; status.targetL = job.target; status.givenL = 0; status.message = 'Filling the dosing cup';
+      if (need < 0.02) { status.state = 'full'; status.message = tk.name + ' is already full'; setTimeout(() => { if (!o.job) ready(o); }, 3000); stationAudit(what, c, tk.name + ' is already full', true); return; }
+      o.job = { phase: 'filling', key: c.truck, target: Math.min(need, status.cupL) };
+      status.state = 'filling'; status.truck = tk.name; status.targetL = o.job.target; status.givenL = 0; status.message = 'Filling the dosing cup';
       stationAudit(what, c, 'Refill accepted for ' + tk.name, true);
+    },
+    /* demo only: stands in for the RFID reader of a station */
+    async demoScan(sid, key) {
+      const o = stns[sid], tk = trucks[key]; if (!o || !tk) return;
+      const status = o.status;
+      if (!o.job || o.job.phase !== 'armed') { status.message = 'Press Confirm on the website first'; return; }
+      if (o.job.key && o.job.key !== key) { status.message = 'WRONG CARD. Confirmed for ' + trucks[o.job.key].name; return; }
+      const need = tk.capacityL * (100 - tk.level) / 100;
+      o.job = { phase: 'filling', key, target: Math.max(0.05, Math.min(need, status.cupL)) };
+      status.state = 'filling'; status.truck = tk.name; status.targetL = o.job.target; status.givenL = 0; status.message = 'Filling until the float is FULL';
+      stationAudit('rfid_refill', {}, tk.name + ': card scanned', true);
+    },
+    async setRequest(sid, r) { const o = stns[sid]; const c = JSON.parse(JSON.stringify(r)); if (c.t && c.t['.sv']) c.t = Date.now(); o.request = c; },
+    async patchRequest(sid, patch) {
+      const o = stns[sid]; const c = JSON.parse(JSON.stringify(patch));
+      Object.keys(c).forEach((k) => { if (c[k] && c[k]['.sv']) c[k] = Date.now(); });
+      o.request = Object.assign(o.request || {}, c);
     },
     async setLevel(key, pct) { trucks[key].level = pct; trucks[key].levelUpdated = Date.now(); },
     async getUser(uid) { return DS.st.users[uid] ? JSON.parse(JSON.stringify(DS.st.users[uid])) : null; },
@@ -593,14 +713,21 @@ function makeDemo() {
 
 /* ---------- app state ---------- */
 let backend = null, auth = null, me = null, cfg = null, pollTimer = null, fastUntil = 0, failures = 0;
-let lastSeenValue = null, lastSeenLocal = 0, data = { station: {}, trucks: {}, log: {} }, online = false;
+let data = { station: {}, stations: {}, trucks: {}, log: {} }, online = false;
+let selSid = null, ffSid = null, seenTrack = {}, stOnline = {}, alertedId = null, approving = {}, dismissedReq = null;
+const store = { get(k) { try { return sessionStorage.getItem(k); } catch (e) { return null; } }, set(k, v) { try { v == null ? sessionStorage.removeItem(k) : sessionStorage.setItem(k, v); } catch (e) {} } };
 
 const STATE_STYLE = {
   ready: ['READY', 'good'], filling: ['FILLING', 'warn'], draining: ['DRAINING', 'warn'], done: ['DONE', 'good'],
-  full: ['TRUCK FULL', 'good'], error: ['ERROR', 'bad'], unregistered: ['UNKNOWN CARD', 'bad'], starting: ['STARTING', 'warn'], busy: ['BUSY', 'warn']
+  armed: ['CONFIRMED', 'good'], full: ['TRUCK FULL', 'good'], error: ['ERROR', 'bad'], unregistered: ['UNKNOWN CARD', 'bad'], starting: ['STARTING', 'warn'], busy: ['BUSY', 'warn']
 };
 const BUSY_STATES = ['filling', 'draining', 'starting', 'busy'];
 
+/* A truck unit writes a "seen" heartbeat about every 10 s. No heartbeat for 40 s = its sensor/Wi-Fi is off. */
+function truckAge(tk) {
+  if (tk.seen && Date.now() - tk.seen > 40000) return 'TRUCK OFFLINE, last seen ' + ago(tk.seen);
+  return 'updated ' + ago(tk.levelUpdated);
+}
 function ago(ts) {
   if (!ts) return 'never';
   const s = Math.max(0, Math.round((Date.now() - ts) / 1000));
@@ -681,7 +808,7 @@ function renderTrucks() {
     const lvl = Number(tk.level); const known = !isNaN(lvl);
     const pct = known ? lvl : 0;
     c.name.textContent = tk.name || key;
-    c.age.textContent = known ? 'updated ' + ago(tk.levelUpdated) : 'no reading yet';
+    c.age.textContent = known ? truckAge(tk) : 'no reading yet';
     c.pct.textContent = known ? Math.round(pct) + '%' : '--';
     c.pct.className = 'pct mono' + (known && pct < 15 ? ' low' : known && pct < 35 ? ' mid' : '');
     c.liters.textContent = known ? fmtL(cap * pct / 100) + ' of ' + fmtL(cap) : 'capacity ' + fmtL(cap);
@@ -718,12 +845,13 @@ function renderStation() {
   $('seen').textContent = st.lastSeen ? 'seen ' + ago(st.lastSeen) : '';
   $('stopBtn').disabled = !online;
   $('drainBtn').disabled = !canControl();
+  $('confirmBtn').disabled = !canControl();
   $('stnDot').className = 'dot ' + (online ? 'good' : 'bad');
-  $('stnTxt').textContent = online ? 'Station online' : 'Station offline';
+  $('stnTxt').textContent = ((data.station.info || {}).name || selSid || 'Station') + (online ? ' online' : ' offline');
 }
 function renderLog() {
   const ul = $('log'); ul.textContent = '';
-  const keys = Object.keys(data.log).sort().reverse();
+  const keys = Object.keys(data.log).filter((k) => !(data.log[k] || {}).station || data.log[k].station === selSid).sort().reverse();
   $('noLog').hidden = keys.length > 0;
   keys.forEach((k) => {
     const e = data.log[k] || {};
@@ -747,11 +875,13 @@ async function audit(action, detail, ok) {
 /* ---------- commands ---------- */
 function getPin() { return $('pin').value.trim(); }
 async function send(cmd, okText, detail) {
+  if (!selSid) { setNotice('No water station selected yet.', 'err'); return false; }
   try {
-    await backend.sendCommand(Object.assign({ id: Date.now() + '-' + Math.floor(Math.random() * 1000), by: me.name, uid: me.uid }, cmd));
+    await backend.sendCommand(selSid, Object.assign({ id: Date.now() + '-' + Math.floor(Math.random() * 1000), by: me.name, uid: me.uid }, cmd));
     audit('cmd_' + cmd.action, detail, true);
     setNotice(okText, 'ok'); fastUntil = Date.now() + 8000; refresh();
-  } catch (e) { setNotice('Could not reach the cloud: ' + e.message, 'err'); }
+    return true;
+  } catch (e) { setNotice('Could not reach the cloud: ' + e.message, 'err'); return false; }
 }
 function sendRefill(key) {
   const pin = getPin();
@@ -762,47 +892,62 @@ function sendRefill(key) {
 
 /* ---------- polling ---------- */
 let lastAdminLoad = 0;
+/* A station counts as online while its heartbeat keeps changing. */
+function stationOnline(sid, st) {
+  const seen = st && st.status && st.status.lastSeen;
+  const tr = seenTrack[sid] || (seenTrack[sid] = { val: null, local: 0, first: true });
+  if (seen !== tr.val) {
+    const first = tr.first; tr.first = false; tr.val = seen;
+    /* first look: trust the heartbeat's own age; afterwards: trust "it changed just now" (immune to clock differences) */
+    tr.local = first ? (seen && Math.abs(Date.now() - seen) < 60000 ? Date.now() : 0) : Date.now();
+  }
+  return !!seen && (Date.now() - tr.local < 15000);
+}
+function ensureStation(stations) {
+  const keys = Object.keys(stations).sort();
+  if (me.role === 'firefighter') { if (ffSid && !stations[ffSid]) ffSid = null; return; }
+  const want = (me.role === 'operator' && me.station && stations[me.station]) ? me.station : (selSid && stations[selSid] ? selSid : (store.get('ws.sid') && stations[store.get('ws.sid')] ? store.get('ws.sid') : keys[0] || null));
+  selSid = want;
+}
 async function refresh() {
   if (!backend || !me) return;
   try {
     const d = await backend.readAll();
-    failures = 0; data = d;
-    const seen = (d.station.status || {}).lastSeen;
-    if (seen !== lastSeenValue) {
-      const first = lastSeenValue === null;
-      lastSeenValue = seen;
-      /* first look: trust the heartbeat's own age; afterwards: trust "it changed just now" (immune to clock differences) */
-      lastSeenLocal = first ? (seen && Math.abs(Date.now() - seen) < 60000 ? Date.now() : 0) : Date.now();
-    }
-    online = !!seen && (Date.now() - lastSeenLocal < 15000);
+    failures = 0; d.stations = d.stations || {};
+    Object.keys(d.stations).forEach((sid) => { stOnline[sid] = stationOnline(sid, d.stations[sid]); });
+    ensureStation(d.stations);
+    d.station = (selSid && d.stations[selSid]) || {};
+    data = d; online = !!(selSid && stOnline[selSid]);
     $('cloudDot').className = 'dot good'; $('cloudTxt').textContent = 'Cloud connected';
-    renderTrucks(); renderStation(); renderLog();
+    if (me.role === 'firefighter') renderFf();
+    else { fillStationSel(); renderTrucks(); renderStation(); renderLog(); renderReq(); watchApproval(); }
     if (me.role === 'admin' && Date.now() - lastAdminLoad > 8000) loadAdmin();
   } catch (e) {
     failures++; online = false;
     if (/HTTP 40[13]/.test(e.message) && failures >= 2) { doSignOut('', 'Your session has ended or this account was disabled. Please sign in again.'); return; }
     $('cloudDot').className = 'dot bad'; $('cloudTxt').textContent = 'Cloud unreachable';
-    renderStation();
+    if (me.role !== 'firefighter') renderStation();
   }
 }
+/* Visible tab: every 2 s. Background tab: every 5 s, so an operator still hears a new request. */
 function schedule() {
   clearTimeout(pollTimer);
-  const delayMs = Date.now() < fastUntil ? 700 : POLL_MS;
-  pollTimer = setTimeout(async () => { if (!document.hidden) await refresh(); if (me) schedule(); }, delayMs);
+  const delayMs = document.hidden ? 5000 : (Date.now() < fastUntil ? 700 : POLL_MS);
+  pollTimer = setTimeout(async () => { await refresh(); if (me) schedule(); }, delayMs);
 }
 document.addEventListener('visibilitychange', () => { if (!document.hidden && backend && me) refresh(); });
 
 /* ---------- admin: audit trail + users ---------- */
 const ACTION_LABEL = {
   login: 'Signed in', logout: 'Signed out', auto_logout: 'Signed out (idle)', register: 'Registered, email verified', password_reset: 'Password reset',
-  cmd_refill: 'Refill requested', cmd_drain: 'Drain requested', cmd_stop: 'Stop requested', set_level: 'Level set by hand',
+  cmd_refill: 'Refill requested', cmd_drain: 'Drain requested', cmd_stop: 'Stop requested', cmd_confirm: 'Confirm pressed', set_level: 'Level set by hand',
   user_approve: 'Account approved', user_reject: 'Account rejected', user_disable: 'Account disabled', user_enable: 'Account enabled', role_change: 'Role changed',
-  remote_refill: 'Station: refill command', remote_drain: 'Station: drain command', remote_stop: 'Station: stop command',
-  rfid_refill: 'Card refill', remote_refill_result: 'Remote refill result', station_online: 'Station came online'
+  remote_refill: 'Station: refill command', remote_drain: 'Station: drain command', remote_stop: 'Station: stop command', remote_confirm: 'Station: confirm command',
+  rfid_refill: 'Card refill', ff_request: 'Refill requested (firefighter)', ff_cancel: 'Request cancelled (firefighter)', req_approve: 'Request confirmed', req_decline: 'Request declined', user_station: 'Station assigned', remote_refill_result: 'Remote refill result', station_online: 'Station came online'
 };
 const GROUPS = {
   access: (e) => ['login', 'logout', 'auto_logout', 'register', 'password_reset'].includes(e.action) || e.action === 'user_approve' || e.action === 'user_reject',
-  cmd: (e) => /^cmd_/.test(e.action) || e.action === 'set_level',
+  cmd: (e) => /^cmd_/.test(e.action) || /^(ff_|req_)/.test(e.action) || e.action === 'set_level',
   station: (e) => e.role === 'station',
   admin: (e) => /^user_/.test(e.action) || e.action === 'role_change',
   fail: (e) => e.ok === false
@@ -852,7 +997,7 @@ function renderUsers() {
     const u = userRows[uid], li = document.createElement('li');
     const info = document.createElement('div');
     const nm = document.createElement('div'); nm.textContent = u.name || '(no name)'; nm.style.fontWeight = '600'; nm.style.marginRight = '8px';
-    nm.append(' ', badge(u.role === 'admin' ? 'admin' : 'operator', u.role === 'admin' ? 'admin' : ''));
+    nm.append(' ', badge(u.role === 'admin' ? 'admin' : (u.role === 'firefighter' ? 'firefighter' : 'operator'), u.role === 'admin' ? 'admin' : ''));
     if (u.status === 'pending') nm.append(' ', badge('waiting for approval', 'admin'));
     else if (u.status !== 'active') nm.append(' ', badge('disabled', 'off'));
     const sub = document.createElement('div'); sub.className = 'sub';
@@ -864,6 +1009,13 @@ function renderUsers() {
       const mk = (label, fn) => { const bt = document.createElement('button'); bt.className = 'btn line sm'; bt.type = 'button'; bt.textContent = label; bt.addEventListener('click', fn); acts.append(bt); };
       if (u.status === 'pending') { mk('Approve', () => changeUser(uid, { status: 'active' }, 'user_approve')); mk('Reject', () => changeUser(uid, { status: 'disabled' }, 'user_reject')); }
       else {
+      if (u.role === 'operator') {
+        const sel = document.createElement('select'); sel.className = 'stsel'; sel.setAttribute('aria-label', 'Station of ' + (u.name || 'operator'));
+        [''].concat(Object.keys(data.stations || {}).sort()).forEach((k) => { const o = document.createElement('option'); o.value = k; o.textContent = k ? (((data.stations[k] || {}).info || {}).name || k) : 'Any station'; sel.appendChild(o); });
+        sel.value = u.station || '';
+        sel.addEventListener('change', () => changeUser(uid, { station: sel.value || null }, 'user_station'));
+        acts.append(sel);
+      }
       mk(u.status === 'active' ? 'Disable' : 'Enable', () => changeUser(uid, u.status === 'active' ? { status: 'disabled' } : { status: 'active' }, u.status === 'active' ? 'user_disable' : 'user_enable'));
       if (u.role === 'admin') mk('Make operator', () => changeUser(uid, { role: 'operator' }, 'role_change'));   /* no "Make admin" button: new admins are created in the Firebase console only */
       }
@@ -873,11 +1025,11 @@ function renderUsers() {
 }
 async function changeUser(uid, patch, action) {
   const u = userRows[uid]; const who = (u.name || uid) + (u.email ? ' (' + u.email + ')' : '');
-  const msg = action === 'user_approve' ? 'Approve ' + who + '? They can sign in right away.' : action === 'user_reject' ? 'Reject ' + who + '? They will not be able to sign in.' : action === 'role_change' ? 'Make ' + who + ' an ' + patch.role + '?' : (patch.status === 'disabled' ? 'Disable ' + who + '? They will be signed out and cannot sign in again until you enable them.' : 'Enable ' + who + '?');
-  if (!window.confirm(msg)) return;
+  const msg = action === 'user_station' ? 'Assign ' + who + ' to ' + (patch.station ? (((data.stations[patch.station] || {}).info || {}).name || patch.station) : 'any station') + '? They will get that station\'s refill requests.' : action === 'user_approve' ? 'Approve ' + who + '? They can sign in right away.' : action === 'user_reject' ? 'Reject ' + who + '? They will not be able to sign in.' : action === 'role_change' ? 'Make ' + who + ' an ' + patch.role + '?' : (patch.status === 'disabled' ? 'Disable ' + who + '? They will be signed out and cannot sign in again until you enable them.' : 'Enable ' + who + '?');
+  if (!window.confirm(msg)) { renderUsers(); return; }
   try {
     await backend.patchUser(uid, patch);
-    await audit(action, who + (patch.role ? ' is now ' + patch.role : ''));
+    await audit(action, who + (patch.role ? ' is now ' + patch.role : '') + (action === 'user_station' ? ' assigned to ' + (patch.station || 'any station') : ''));
     loadAdmin();
   } catch (e) { $('adminHint').textContent = 'Could not save: ' + e.message; }
 }
@@ -904,15 +1056,18 @@ async function enterApp(uid, expectedRole, interactive) {
   if (!p) throw new Error('NOPROFILE');
   if (p.status === 'pending') throw new Error('PENDING');
   if (p.status !== 'active') throw new Error('DISABLED');
-  if (expectedRole && p.role !== expectedRole) throw new Error(p.role === 'admin' ? 'WRONGTAB_ADMIN' : 'WRONGTAB_OP');
+  if (expectedRole && p.role !== expectedRole) throw new Error('WRONGTAB_' + p.role);
   me = Object.assign({}, p, { uid });
-  const admin = me.role === 'admin';
+  const admin = me.role === 'admin', ff = me.role === 'firefighter';
   $('whoName').textContent = me.name || 'Signed in';
-  const wr = $('whoRole'); wr.textContent = admin ? 'Admin' : 'Operator'; wr.className = 'badge' + (admin ? ' admin' : '');
+  const wr = $('whoRole'); wr.textContent = admin ? 'Admin' : ff ? 'Firefighter' : 'Operator'; wr.className = 'badge' + (admin ? ' admin' : '');
   $('adminPanel').hidden = !admin;
-  lastSeenValue = null; lastAdminLoad = 0; adminTab = 'audit'; setAdminTabUi();
+  seenTrack = {}; stOnline = {}; alertedId = null; approving = {}; dismissedReq = null; selSid = null; ffSid = store.get('ws.ffsid');
+  lastAdminLoad = 0; adminTab = 'audit'; setAdminTabUi();
+  $('opMain').hidden = ff; $('ffView').hidden = !ff; $('stationSel').hidden = ff; $('stnPill').hidden = ff; $('reqPanel').hidden = true;
+  $('alertBtn').hidden = ff || !('Notification' in window) || Notification.permission !== 'default';
   show('app');
-  try { $('pin').value = sessionStorage.getItem('ws.pin') || ''; } catch (e) {}
+  $('pin').value = $('reqPin').value = store.get('ws.pin') || '';
   if (interactive) await audit('login', 'Signed in');
   resetIdle(); refresh(); schedule();
 }
@@ -923,7 +1078,7 @@ async function doSignOut(reason, notice) {
   me = null; clearTimeout(pollTimer); clearTimeout(idleT);
   try { await auth.signOut(); } catch (e) {}
   Object.keys(cards).forEach((k) => { cards[k].root.remove(); delete cards[k]; });
-  data = { station: {}, trucks: {}, log: {} };
+  data = { station: {}, stations: {}, trucks: {}, log: {} }; document.title = 'AquaDock';
   showLogin(notice);
 }
 const IDLE_MS = 15 * 60 * 1000; let idleT = null, lastActive = 0;
@@ -944,14 +1099,16 @@ function showLogin(notice) {
 }
 function setRoleTab(r) {
   roleTab = r;
-  $('tabOp').classList.toggle('on', r === 'operator'); $('tabAd').classList.toggle('on', r === 'admin');
+  $('tabOp').classList.toggle('on', r === 'operator'); $('tabFf').classList.toggle('on', r === 'firefighter'); $('tabAd').classList.toggle('on', r === 'admin');
   $('siUserLabel').textContent = r === 'admin' ? 'Admin email' : 'Gmail address';
   $('siUser').placeholder = r === 'admin' ? 'name@example.com' : 'name@gmail.com';
-  $('opLinks').hidden = r !== 'operator';
+  $('opLinks').hidden = r === 'admin';
+  $('toRegister').textContent = 'Register as a new ' + (r === 'firefighter' ? 'firefighter' : 'operator');
 }
 $('tabOp').addEventListener('click', () => setRoleTab('operator'));
+$('tabFf').addEventListener('click', () => setRoleTab('firefighter'));
 $('tabAd').addEventListener('click', () => setRoleTab('admin'));
-$('toRegister').addEventListener('click', () => { view('regForm'); $('rgName').focus(); });
+$('toRegister').addEventListener('click', () => { $('rgTitle').textContent = 'Register a new ' + (roleTab === 'firefighter' ? 'firefighter' : 'operator'); view('regForm'); $('rgName').focus(); });
 $('toReset').addEventListener('click', () => { view('resetForm'); $('rsEmail').focus(); });
 document.querySelectorAll('[data-back]').forEach((b) => b.addEventListener('click', () => { flow = null; showLogin(); }));
 $('cdBack').addEventListener('click', async () => { hideMail(); clearInterval(resendTimer); try { await auth.signOut(); } catch (e) {} view('regForm'); });
@@ -972,23 +1129,22 @@ function authError(e) {
   if (m === 'NOPROFILE') return 'No AquaDock account for this login. New operators register first.';
   if (m === 'PENDING') return 'Your email is verified, but an admin has not approved your account yet. Try again after an admin approves it.';
   if (m === 'DISABLED') return 'This account is disabled. Ask an administrator to enable it.';
-  if (m === 'WRONGTAB_ADMIN') return 'This is an admin account. Use the Admin tab.';
-  if (m === 'WRONGTAB_OP') return 'This is an operator account. Use the Operator tab.';
+  if (/^WRONGTAB_/.test(m)) return 'This is ' + (m === 'WRONGTAB_operator' ? 'an operator' : m === 'WRONGTAB_admin' ? 'an admin' : 'a firefighter') + ' account. Use the ' + (m === 'WRONGTAB_operator' ? 'Operator' : m === 'WRONGTAB_admin' ? 'Admin' : 'Firefighter') + ' tab.';
   if (/HTTP 40[13]/.test(m)) return 'The database refused access. Check that database.rules.json is published and that this account exists.';
   return (e && AUTH_MSG[e.code]) || ('Something went wrong (' + ((e && (e.code || e.message)) || 'unknown') + ').');
 }
 function busy(btn, on, label) { btn.disabled = on; if (label) btn.textContent = on ? label.on : label.off; }
 
 /* Create the operator profile once the e-mail is proven. Used after the link is opened. */
-async function finishRegistration(u, name) {
+async function finishRegistration(u, name, role) {
   const existing = await backend.getUser(u.uid);
-  if (!existing) await backend.createUser(u.uid, { name: name || u.name || u.email, email: u.email, role: 'operator', status: 'pending', emailVerified: true, createdAt: STAMP });
+  if (!existing) await backend.createUser(u.uid, { name: name || u.name || u.email, email: u.email, role: role === 'firefighter' ? 'firefighter' : 'operator', status: 'pending', emailVerified: true, createdAt: STAMP });
   const st = existing ? existing.status : 'pending';
   if (st === 'pending') {
     try { await auth.signOut(); } catch (x) {}
     flow = null; showLogin('Email verified. An admin must approve your account before you can sign in. Ask your admin, then sign in here.'); return;
   }
-  roleTab = 'operator'; me = null;
+  me = null;
   await enterApp(u.uid, existing.role, true);
 }
 function showVerifyWait(email) {
@@ -1009,9 +1165,9 @@ $('signinForm').addEventListener('submit', async (ev) => {
       /* An account added by hand in the Firebase console and given an active profile in the database is trusted without the email link. */
       let pf = null; try { pf = await backend.getUser(r.uid); } catch (x) {}
       if (pf && pf.status === 'active') { await enterApp(r.uid, roleTab, true); return; }
-      flow = { type: 'register', email: r.email, name: r.name }; showVerifyWait(r.email); $('cdErr').textContent = 'This email is not verified yet. Open the link we sent, or send it again.'; return; }
+      flow = { type: 'register', email: r.email, name: r.name, role: roleTab }; showVerifyWait(r.email); $('cdErr').textContent = 'This email is not verified yet. Open the link we sent, or send it again.'; return; }
     const prof = await backend.getUser(r.uid);
-    if (!prof) await finishRegistration(r, r.name); else await enterApp(r.uid, roleTab, true);
+    if (!prof) await finishRegistration(r, r.name, roleTab); else await enterApp(r.uid, roleTab, true);
   }
   catch (e) { try { await auth.signOut(); } catch (x) {} err.textContent = authError(e); }
   finally { busy(btn, false, { on: '', off: 'Sign in' }); }
@@ -1031,7 +1187,7 @@ $('regForm').addEventListener('submit', async (ev) => {
   if (pw.length < 8) { err.textContent = 'The password needs at least 8 characters.'; return; }
   if (pw !== $('rgPass2').value) { err.textContent = 'The two passwords are not the same.'; return; }
   const btn = $('rgBtn'); busy(btn, true, { on: 'Sending link...', off: 'Send verification link' });
-  try { await auth.register(name, email, pw); flow = { type: 'register', email, name }; showVerifyWait(email); }
+  try { await auth.register(name, email, pw); flow = { type: 'register', email, name, role: roleTab }; showVerifyWait(email); }
   catch (e) { err.textContent = authError(e); }
   finally { busy(btn, false, { on: '', off: 'Send verification link' }); }
 });
@@ -1059,7 +1215,7 @@ $('codeForm').addEventListener('submit', async (ev) => {
     const u = await auth.checkVerified();
     if (!u) { err.textContent = 'Not verified yet. Open the link in the email first (check Spam), then press this button again.'; return; }
     clearInterval(resendTimer);
-    await finishRegistration(u, flow.name);
+    await finishRegistration(u, flow.name, flow.role);
   } catch (e) { err.textContent = authError(e); }
   finally { busy(btn, false, { on: '', off: 'I have verified my email' }); }
 });
@@ -1096,7 +1252,8 @@ $('connectForm').addEventListener('submit', async (ev) => {
 });
 $('demoBtn').addEventListener('click', () => start({ demo: true }));
 $('changeDb').addEventListener('click', () => { clearCfg(); showConnect(); });
-$('pin').addEventListener('input', () => { try { sessionStorage.setItem('ws.pin', $('pin').value); } catch (e) {} });
+$('pin').addEventListener('input', () => { store.set('ws.pin', $('pin').value); $('reqPin').value = $('pin').value; });
+$('reqPin').addEventListener('input', () => { store.set('ws.pin', $('reqPin').value); $('pin').value = $('reqPin').value; });
 $('stopBtn').addEventListener('click', () => send({ action: 'stop' }, 'Stop sent.', 'Stop now'));
 $('drainBtn').addEventListener('click', () => {
   const pin = getPin();
@@ -1104,8 +1261,231 @@ $('drainBtn').addEventListener('click', () => {
   send({ action: 'drain', pin }, 'Drain sent. Waiting for the station.', 'Drain cup');
 });
 
+$('confirmBtn').addEventListener('click', () => {
+  const pin = getPin();
+  if (!pin) { setNotice('Enter the control PIN first.', 'err'); $('pin').focus(); return; }
+  send({ action: 'confirm', pin }, 'Confirm sent. Wait for CONFIRMED, then scan the truck card.', 'Confirm');
+});
+
 /* tick the "x ago" labels between polls */
-setInterval(() => { if (backend && me && !document.hidden) { renderStation(); Object.keys(cards).forEach((k) => { const tk = data.trucks[k]; if (tk && tk.levelUpdated) cards[k].age.textContent = 'updated ' + ago(tk.levelUpdated); }); } }, 5000);
+setInterval(() => { if (backend && me && !document.hidden && me.role === 'firefighter') renderFf(); else if (backend && me && !document.hidden) { renderStation(); Object.keys(cards).forEach((k) => { const tk = data.trucks[k]; if (tk && tk.levelUpdated) cards[k].age.textContent = truckAge(tk); }); } }, 5000);
+
+/* ============================================================
+   Station selector (operator / admin)
+   ============================================================ */
+function fillStationSel() {
+  const sel = $('stationSel'), keys = Object.keys(data.stations).sort();
+  const sig = keys.map((k) => k + ':' + ((data.stations[k].info || {}).name || '')).join('|');
+  if (sel.dataset.sig !== sig) {
+    sel.textContent = '';
+    keys.forEach((k) => { const o = document.createElement('option'); o.value = k; o.textContent = (data.stations[k].info || {}).name || k; sel.appendChild(o); });
+    sel.dataset.sig = sig;
+  }
+  if (selSid) sel.value = selSid;
+  sel.hidden = keys.length === 0;
+  sel.disabled = me.role === 'operator' && !!me.station;
+}
+$('stationSel').addEventListener('change', () => { selSid = $('stationSel').value; store.set('ws.sid', selSid); alertedId = null; fastUntil = Date.now() + 3000; refresh(); });
+
+/* ============================================================
+   Refill requests: helpers shared by both sides
+   ============================================================ */
+const REQ_MAX_AGE = 30 * 60 * 1000;
+const reqActive = (r) => !!r && (r.status === 'pending' || r.status === 'approved') && (Date.now() - (r.t || 0) < REQ_MAX_AGE);
+const stName = (sid) => ((data.stations[sid] || {}).info || {}).name || sid;
+
+/* ============================================================
+   Operator side: notification + Confirm
+   ============================================================ */
+let audioCtx = null;
+function chime() {
+  try {
+    const A = window.AudioContext || window.webkitAudioContext; if (!A) return;
+    audioCtx = audioCtx || new A();
+    [0, 0.28, 0.56].forEach((d) => {
+      const o = audioCtx.createOscillator(), g = audioCtx.createGain();
+      o.frequency.value = 880; g.gain.value = 0.15; o.connect(g); g.connect(audioCtx.destination);
+      o.start(audioCtx.currentTime + d); o.stop(audioCtx.currentTime + d + 0.16);
+    });
+  } catch (e) {}
+}
+function notifyOperator(req) {
+  chime();
+  try { if ('Notification' in window && Notification.permission === 'granted') new Notification('AquaDock: refill request', { body: req.name + ' needs water for ' + (req.truckName || req.truck) + ' at ' + stName(selSid) }); } catch (e) {}
+}
+$('alertBtn').addEventListener('click', async () => { try { await Notification.requestPermission(); } catch (e) {} $('alertBtn').hidden = Notification.permission !== 'default'; });
+function reqMsg(text, kind) { const h = $('reqHint'); h.textContent = text || ''; h.style.color = kind === 'err' ? 'var(--bad)' : kind === 'ok' ? 'var(--good)' : ''; }
+
+function renderReq() {
+  const panel = $('reqPanel'), r = (data.station || {}).request, st = (data.station || {}).status || {};
+  const act = reqActive(r);
+  const cancelledOpen = !!r && r.status === 'cancelled' && st.state === 'armed' && Date.now() - (r.t || 0) < REQ_MAX_AGE;
+  document.title = act && r.status === 'pending' ? '\uD83D\uDD14 Refill request \u00B7 AquaDock' : 'AquaDock';
+  if (!act && !cancelledOpen) { panel.hidden = true; return; }
+  panel.hidden = false;
+  if (act && r.status === 'pending' && alertedId !== r.id) { alertedId = r.id; notifyOperator(r); }
+  const who = r.name || 'A firefighter', tr = r.truckName || r.truck;
+  $('reqAge').textContent = 'requested ' + ago(r.t);
+  panel.classList.toggle('ok', act && r.status === 'approved');
+  if (cancelledOpen) {
+    $('reqText').textContent = who + ' cancelled the request, but the station is still waiting for a card scan.';
+    $('reqActs').hidden = true; reqMsg('Press \u201CStop now\u201D to close the scan window and Valve 2.', 'err'); return;
+  }
+  if (r.status === 'pending') {
+    $('reqText').textContent = '\uD83D\uDE92 ' + who + ' needs water for ' + tr + ' at ' + stName(selSid) + '.';
+    $('reqActs').hidden = false; $('reqOk').disabled = !canControl(); $('reqNo').disabled = false;
+    if (!$('reqHint').textContent || r.note) reqMsg(r.note ? r.note : 'Confirm opens Valve 2. Valve 1 and the pump start only when ' + tr + '\u2019s RFID card is scanned.', r.note ? 'err' : '');
+  } else {
+    const live = st.state === 'armed' ? 'Valve 2 is open. Waiting for ' + who + ' to scan the RFID card.' : (st.message || '');
+    $('reqText').textContent = 'Confirmed for ' + who + ' (' + tr + '). ' + live;
+    $('reqActs').hidden = true; reqMsg('');
+  }
+}
+$('reqOk').addEventListener('click', async () => {
+  const r = (data.station || {}).request;
+  if (!r || r.status !== 'pending') return;
+  const pin = $('reqPin').value.trim();
+  if (!pin) { reqMsg('Enter the control PIN first.', 'err'); $('reqPin').focus(); return; }
+  $('reqOk').disabled = true;
+  const ok = await send({ action: 'confirm', truck: r.truck, pin }, 'Confirm sent.', 'Confirm for ' + r.name + ' (' + (r.truckName || r.truck) + ')');
+  if (!ok) { reqMsg('Could not send the confirm. Try again.', 'err'); return; }
+  try {
+    await backend.patchRequest(selSid, { status: 'approved', approvedBy: me.name, approvedAt: STAMP, note: '' });
+    approving[r.id] = Date.now();
+    audit('req_approve', 'Confirmed ' + r.name + ' (' + (r.truckName || r.truck) + ') at ' + stName(selSid));
+    reqMsg('Confirmed. Valve 2 is opening.', 'ok'); fastUntil = Date.now() + 8000; refresh();
+  } catch (e) { reqMsg('Confirm was sent to the station, but the request could not be updated: ' + e.message, 'err'); }
+});
+$('reqNo').addEventListener('click', async () => {
+  const r = (data.station || {}).request;
+  if (!r || r.status !== 'pending') return;
+  if (!window.confirm('Decline the request from ' + (r.name || 'this firefighter') + '?')) return;
+  try { await backend.patchRequest(selSid, { status: 'declined', declinedBy: me.name }); audit('req_decline', 'Declined ' + r.name + ' (' + (r.truckName || r.truck) + ') at ' + stName(selSid)); refresh(); }
+  catch (e) { reqMsg('Could not decline: ' + e.message, 'err'); }
+});
+/* If the station did not take the Confirm (wrong PIN, truck offline...), put the request back to "pending" so it is not stuck. */
+function watchApproval() {
+  const r = (data.station || {}).request, st = (data.station || {}).status || {};
+  if (!r || r.status !== 'approved' || !approving[r.id] || Date.now() - approving[r.id] < 8000 || st.state !== 'ready') return;
+  delete approving[r.id];
+  const why = st.message || 'no reason given';
+  backend.patchRequest(selSid, { status: 'pending', note: 'The station did not accept the confirm: ' + why }).catch(() => {});
+  reqMsg('The station did not accept the confirm (' + why + '). Check the PIN and try again.', 'err');
+}
+
+/* ============================================================
+   Firefighter side: choose a station, request, follow the steps
+   ============================================================ */
+let ffTruckSig = '';
+function myReq() {
+  let best = null, bestSid = null;
+  Object.keys(data.stations).forEach((sid) => {
+    const r = data.stations[sid].request;
+    if (r && r.uid === me.uid && (!best || (r.t || 0) > (best.t || 0))) { best = r; bestSid = sid; }
+  });
+  if (best && best.id === dismissedReq) return { r: null, sid: null };
+  if (best && !reqActive(best) && (best.status === 'pending' || best.status === 'approved' || Date.now() - (best.t || 0) > REQ_MAX_AGE)) return { r: null, sid: null };
+  return { r: best, sid: bestSid };
+}
+function ffStage(r, st) {
+  const mine = st.truck === r.truckName, S = r.status;
+  if (S === 'pending') return { i: 0, text: 'Waiting for the station operator to confirm\u2026' + (r.note ? ' (' + r.note + ')' : ''), cancel: true };
+  if (S === 'declined') return { i: 0, end: 'bad', text: 'The operator declined this request. Pick another station or try again.' };
+  if (S === 'cancelled') return { i: 0, end: 'bad', text: r.note ? 'Cancelled: ' + r.note + '.' : 'This request was cancelled.' };
+  if (S === 'expired') return { i: 2, end: 'bad', text: 'Time ran out before the RFID card was scanned. Send a new request.' };
+  if (S === 'failed') return { i: 3, end: 'bad', text: 'The refill stopped: ' + (r.note || 'error') + '. ' + fmtL(r.givenL) + ' delivered.' };
+  if (S === 'completed') return { i: 4, end: 'good', text: 'Done. ' + fmtL(r.givenL) + ' delivered' + (r.note ? ' (' + r.note + ')' : '') + '.' };
+  /* approved: the station's own state tells how far it is */
+  if (st.state === 'armed') return { i: 2, text: 'Valve 2 is open. Drive to the station and scan your RFID card to start the pump.', tone: 'good', cancel: true };
+  if (mine && ['starting', 'filling', 'draining'].includes(st.state)) return { i: 3, text: (st.message || 'Filling your tank') + '\u2026', progress: true };
+  if (mine && st.state === 'done') return { i: 4, end: 'good', text: st.message || 'Done.' };
+  if (mine && st.state === 'error') return { i: 3, end: 'bad', text: st.message || 'Error at the station.' };
+  if (['starting', 'filling'].includes(st.state)) return { i: 1, text: 'The operator confirmed. Valve 2 is opening\u2026', cancel: true };
+  return { i: 1, text: 'The operator confirmed. Waiting for the station\u2026', cancel: true };
+}
+function renderFf() {
+  /* truck choice */
+  const tKeys = Object.keys(data.trucks).sort();
+  const sig = tKeys.map((k) => k + (data.trucks[k].name || '')).join('|');
+  const tsel = $('ffTruck');
+  if (sig !== ffTruckSig) {
+    const keep = tsel.value || store.get('ws.fftruck') || me.truck || '';
+    tsel.textContent = '';
+    tKeys.forEach((k) => { const o = document.createElement('option'); o.value = k; o.textContent = data.trucks[k].name || k; tsel.appendChild(o); });
+    ffTruckSig = sig; if (tKeys.includes(keep)) tsel.value = keep;
+  }
+  const tk = data.trucks[tsel.value] || {}, lv = Number(tk.level);
+  $('ffTruckInfo').textContent = isNaN(lv) ? '' : 'Tank at ' + Math.round(lv) + '% (' + fmtL((Number(tk.capacityL) || 1) * lv / 100) + ' of ' + fmtL(Number(tk.capacityL) || 1) + ')';
+
+  const { r, sid } = myReq();
+  const active = reqActive(r);
+
+  /* station list */
+  const list = $('ffStations'); list.textContent = '';
+  const keys = Object.keys(data.stations).sort();
+  $('ffNoSt').hidden = keys.length > 0;
+  if (!ffSid || !data.stations[ffSid]) ffSid = null;
+  keys.forEach((k) => {
+    const s = data.stations[k], info = s.info || {}, on = !!stOnline[k];
+    const other = s.request && reqActive(s.request) && s.request.uid !== me.uid;
+    const b = document.createElement('button'); b.type = 'button'; b.className = 'stbtn' + (ffSid === k ? ' on' : '');
+    b.disabled = !on || other || active;
+    const nm = document.createElement('span'); nm.className = 'nm'; nm.textContent = info.name || k;
+    const loc = document.createElement('span'); loc.className = 'loc'; loc.textContent = info.location || '';
+    const st = document.createElement('span'); st.className = 'st';
+    const dot = document.createElement('i'); dot.className = 'dot ' + (!on ? 'bad' : other ? 'warn' : 'good');
+    st.append(dot, document.createTextNode(!on ? 'Offline' : other ? 'Busy: another truck is waiting' : 'Available'));
+    b.append(nm, loc, st);
+    b.addEventListener('click', () => { ffSid = k; store.set('ws.ffsid', k); renderFf(); });
+    list.appendChild(b);
+  });
+  const chosen = ffSid && data.stations[ffSid];
+  const canAsk = !!chosen && !!stOnline[ffSid] && !active && !!tsel.value && !(chosen.request && reqActive(chosen.request) && chosen.request.uid !== me.uid);
+  $('ffRequest').disabled = !canAsk;
+  $('ffRequest').textContent = chosen ? 'Request refill at ' + stName(ffSid) : 'Request refill';
+  $('ffNewPanel').hidden = !!active;
+
+  /* progress of my request */
+  const rp = $('ffReqPanel');
+  if (!r) { rp.hidden = true; return; }
+  rp.hidden = false;
+  const stt = (data.stations[sid] || {}).status || {};
+  const g = ffStage(r, stt);
+  $('ffReqTitle').textContent = stName(sid) + ' \u00B7 ' + (r.truckName || r.truck);
+  $('ffReqAge').textContent = ago(r.t);
+  [...$('ffSteps').children].forEach((li, n) => {
+    li.className = g.end === 'bad' && n === g.i ? 'bad' : (n < g.i || (g.end === 'good' && n <= g.i)) ? 'done' : n === g.i && !g.end ? 'now' : '';
+  });
+  const msg = $('ffMsg'); msg.textContent = g.text; msg.style.color = g.end === 'bad' ? 'var(--bad)' : g.end === 'good' || g.tone === 'good' ? 'var(--good)' : '';
+  const target = Number(stt.targetL) || 0, given = Number(stt.givenL) || 0;
+  $('ffBarWrap').hidden = !g.progress; $('ffBar').style.width = (target > 0 ? Math.min(100, given / target * 100) : 0) + '%';
+  $('ffCancel').hidden = !g.cancel;
+  $('ffNew').hidden = !g.end;
+  $('ffScan').hidden = !(cfg && cfg.demo && stt.state === 'armed' && !g.end);
+}
+$('ffTruck').addEventListener('change', () => { store.set('ws.fftruck', $('ffTruck').value); renderFf(); });
+function ffNote(t, kind) { const n = $('ffNote'); n.textContent = t || ''; n.style.color = kind === 'err' ? 'var(--bad)' : kind === 'ok' ? 'var(--good)' : ''; }
+$('ffRequest').addEventListener('click', async () => {
+  const key = $('ffTruck').value, tk = data.trucks[key], sid = ffSid, s = data.stations[sid];
+  if (!sid || !s || !tk) return;
+  if (!stOnline[sid]) { ffNote('That station is offline. Pick another one.', 'err'); return; }
+  if (s.request && reqActive(s.request) && s.request.uid !== me.uid) { ffNote('Another truck is already waiting at that station.', 'err'); return; }
+  $('ffRequest').disabled = true; ffNote('');
+  try {
+    await backend.setRequest(sid, { id: Date.now() + '-' + Math.floor(Math.random() * 1000), uid: me.uid, name: me.name || 'Firefighter', truck: key, truckName: tk.name || key, status: 'pending', t: STAMP });
+    dismissedReq = null;
+    audit('ff_request', 'Requested a refill for ' + (tk.name || key) + ' at ' + stName(sid));
+    fastUntil = Date.now() + 8000; refresh();
+  } catch (e) { ffNote('Could not send the request: ' + e.message, 'err'); $('ffRequest').disabled = false; }
+});
+$('ffCancel').addEventListener('click', async () => {
+  const { r, sid } = myReq(); if (!r || !reqActive(r)) return;
+  if (!window.confirm('Cancel your refill request?')) return;
+  try { await backend.patchRequest(sid, { status: 'cancelled', note: 'Cancelled by the firefighter' }); audit('ff_cancel', 'Cancelled the request at ' + stName(sid)); refresh(); }
+  catch (e) { ffNote('Could not cancel: ' + e.message, 'err'); }
+});
+$('ffNew').addEventListener('click', () => { const { r } = myReq(); dismissedReq = r ? r.id : null; ffNote(''); renderFf(); });
+$('ffScan').addEventListener('click', async () => { const { r, sid } = myReq(); if (r && backend.demoScan) { await backend.demoScan(sid, r.truck); fastUntil = Date.now() + 6000; refresh(); } });
 
 (function boot() {
   const c = loadCfg();
