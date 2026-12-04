@@ -215,6 +215,9 @@ a, .linkbtn { color: var(--water); cursor: pointer; background: none; border: 0;
 #reqPanel { border: 2px solid var(--warn); margin-top: 16px; }
 #reqPanel.ok { border-color: var(--good); }
 .reqtext { font-size: 16px; font-weight: 500; margin-bottom: 12px; }
+.reqrow { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; padding: 10px 0; border-top: 1px solid var(--line); }
+.reqrow .who { flex: 1; min-width: 180px; font-size: 14.5px; }
+#log .sub { grid-column: 1 / -1; color: var(--muted); font-size: 12.5px; }
 </style>
 </head>
 <body>
@@ -299,7 +302,7 @@ a, .linkbtn { color: var(--water); cursor: pointer; background: none; border: 0;
       </div>
     </form>
   </div>
-  <p class="hint" id="demoHint" hidden>Demo accounts live in this browser only. Admin: <span class="mono">admin@aquadock.demo</span> / <span class="mono">admin123</span>. Operator (Water Station 1): <span class="mono">operator@aquadock.demo</span> / <span class="mono">operator123</span>. Firefighter: <span class="mono">firefighter@aquadock.demo</span> / <span class="mono">fire123</span>. The demo station lives in this tab, so to see both sides sign out and sign in again as the other role. To try operator registration, use any name@gmail.com address: a demo email with the verification link appears on screen instead of being sent.</p>
+  <p class="hint" id="demoHint" hidden>Demo accounts live in this browser only. Admin: <span class="mono">admin@aquadock.demo</span> / <span class="mono">admin123</span>. Operator (Water Station 1): <span class="mono">operator@aquadock.demo</span> / <span class="mono">operator123</span>. Firefighter: <span class="mono">firefighter@aquadock.demo</span> / <span class="mono">fire123</span> (and <span class="mono">firefighter2@aquadock.demo</span> / <span class="mono">fire123</span> to try the queue). The demo station lives in this tab, so to see both sides sign out and sign in again as the other role. To try operator registration, use any name@gmail.com address: a demo email with the verification link appears on screen instead of being sent.</p>
   <p class="hint"><button class="linkbtn" type="button" id="changeDb">Use a different database</button></p>
 </section>
 <div id="mailToast" hidden></div>
@@ -317,13 +320,13 @@ a, .linkbtn { color: var(--water); cursor: pointer; background: none; border: 0;
   </header>
 
   <section class="panel" id="reqPanel" hidden>
-    <div class="head"><h2>Firefighter refill request</h2><span class="hint" id="reqAge"></span></div>
+    <div class="head"><h2>Firefighter refill queue</h2><span class="hint" id="reqAge"></span></div>
     <p class="reqtext" id="reqText"></p>
     <div class="pinrow" id="reqActs">
       <input id="reqPin" type="password" inputmode="numeric" autocomplete="off" placeholder="PIN" aria-label="Control PIN">
-      <button class="btn" id="reqOk" type="button">Confirm &amp; open Valve 2</button>
-      <button class="btn line" id="reqNo" type="button">Decline</button>
+      <span class="hint">PIN for Confirm</span>
     </div>
+    <div id="reqList"></div>
     <p class="hint" id="reqHint" style="margin-top:8px"></p>
   </section>
 
@@ -428,10 +431,11 @@ a, .linkbtn { color: var(--water); cursor: pointer; background: none; border: 0;
    /stations/<sid>/info     written by the station: name, location
    /stations/<sid>/status   written by ESP32: state, message, truck, givenL, targetL, cupL, rssi, lastScan, lastSeen
    /stations/<sid>/command  written by operators: id, action (refill|confirm|stop|drain), truck, pin
-   /stations/<sid>/request  firefighter refill request: id, uid, name, truck, truckName, status
-                            (pending > approved > completed | failed | expired | cancelled | declined), t, note, givenL
+   /stations/<sid>/requests/<id>  the refill QUEUE, one entry per firefighter request: id, uid, name, truck, truckName,
+                            status (pending > approved > completed | failed | expired | cancelled | declined), t, note, givenL.
+                            Only one request per station is "approved" (being served) at a time.
    /trucks/<key>     name, capacityL, level (percent), levelUpdated   (truck ESP32 or this site writes level)
-   /log/<pushId>     t, station, truck, givenL, result, source, msg
+   /log/<pushId>     t, station, firefighter, operator, reqT (request time), truck, givenL, result, source, msg
    /users/<uid>      name, email, role (operator|firefighter|admin), station (operators), status (pending|active|disabled), emailVerified, createdAt
    /audit/<pushId>   t, uid, name, role (admin|operator|station), action, detail, ok   (append-only)
    ============================================================ */
@@ -482,8 +486,9 @@ function makeFirebase(baseUrl, getToken) {
       return { stations: stations || {}, trucks: trucks || {}, log: log || {} };
     },
     sendCommand(sid, cmd) { return req('/stations/' + encodeURIComponent(sid) + '/command', 'PUT', cmd); },
-    setRequest(sid, r) { return req('/stations/' + encodeURIComponent(sid) + '/request', 'PUT', r); },
-    patchRequest(sid, patch) { return req('/stations/' + encodeURIComponent(sid) + '/request', 'PATCH', patch); },
+    setRequest(sid, id, r) { return req('/stations/' + encodeURIComponent(sid) + '/requests/' + encodeURIComponent(id), 'PUT', r); },
+    patchRequest(sid, id, patch) { return req('/stations/' + encodeURIComponent(sid) + '/requests/' + encodeURIComponent(id), 'PATCH', patch); },
+    deleteRequest(sid, id) { return req('/stations/' + encodeURIComponent(sid) + '/requests/' + encodeURIComponent(id), 'DELETE'); },
     setLevel(key, pct) { return req('/trucks/' + encodeURIComponent(key), 'PATCH', { level: pct, levelUpdated: Date.now() }); },
     getUser(uid) { return req('/users/' + encodeURIComponent(uid), 'GET'); },
     createUser(uid, obj) { return req('/users/' + encodeURIComponent(uid), 'PUT', obj); },
@@ -551,6 +556,8 @@ const DS = (function () {
   const seedUsers = () => {
     st.users['demo-operator'] = st.users['demo-operator'] || { name: 'Demo Operator', role: 'operator', status: 'active', email: 'operator@aquadock.demo', station: 'S1', createdAt: Date.now() };
     st.users['demo-firefighter'] = st.users['demo-firefighter'] || { name: 'Demo Firefighter', role: 'firefighter', status: 'active', email: 'firefighter@aquadock.demo', createdAt: Date.now() };
+    st.users['demo-firefighter2'] = st.users['demo-firefighter2'] || { name: 'Demo Firefighter 2', role: 'firefighter', status: 'active', email: 'firefighter2@aquadock.demo', createdAt: Date.now() };
+    st.creds['firefighter2@aquadock.demo'] = st.creds['firefighter2@aquadock.demo'] || { uid: 'demo-firefighter2', pw: 'fire123' };
     st.creds['operator@aquadock.demo'] = st.creds['operator@aquadock.demo'] || { uid: 'demo-operator', pw: 'operator123' };
     st.creds['firefighter@aquadock.demo'] = st.creds['firefighter@aquadock.demo'] || { uid: 'demo-firefighter', pw: 'fire123' };
   };
@@ -612,22 +619,28 @@ function makeDemoAuth() {
   };
 }
 
-function makeDemo() {
-  const trucks = {
+/* opts (all optional): trucks, stations {id: [name, location, rssi]}, quiet (no demo audit entries), anyPin (accept any non-empty PIN).
+   The sample station of the real site uses these, see withSample(). */
+function makeDemo(opts) {
+  opts = opts || {};
+  const dAudit = opts.quiet ? () => {} : demoAudit;
+  const trucks = opts.trucks || {
     T1: { name: 'TRUCK 1', capacityL: 1.0, level: 20, levelUpdated: Date.now() - 4000 },
     T2: { name: 'TRUCK 2', capacityL: 0.5, level: 62, levelUpdated: Date.now() - 9000 }
   };
   const log = {};
   let seq = 0;
-  const mkStation = (name, location, rssi) => ({ info: { name, location }, status: { state: 'ready', message: 'Scan truck card', truck: '', givenL: 0, targetL: 0, cupL: 1.0, rssi, lastScan: '', lastSeen: Date.now() }, job: null, request: null });
-  const stns = { S1: mkStation('Water Station 1', 'Main gate', -57), S2: mkStation('Water Station 2', 'East depot', -71) };
-  const stationAudit = (action, c, detail, ok) => demoAudit({ uid: c.uid || '', name: c.by || '', role: 'station', action, detail, ok });
-  function addLog(sid, truck, givenL, result, msg) {
-    log['L' + String(++seq).padStart(4, '0')] = { t: Date.now(), station: sid, truck, givenL, result, source: 'remote', msg };
-    demoAudit({ uid: '', name: '', role: 'station', action: 'remote_refill_result', detail: truck + ': ' + Number(givenL).toFixed(2) + ' L, ' + result, ok: result !== 'error' });
+  const mkStation = (name, location, rssi) => ({ info: { name, location }, requests: {}, status: { state: 'ready', message: 'Scan truck card', truck: '', givenL: 0, targetL: 0, cupL: 1.0, rssi, lastScan: '', lastSeen: Date.now() }, job: null, request: null });
+  const defs = opts.stations || { S1: ['Water Station 1', 'Main gate', -57], S2: ['Water Station 2', 'East depot', -71] };
+  const stns = {};
+  Object.keys(defs).forEach((k) => { stns[k] = mkStation(defs[k][0], defs[k][1], defs[k][2]); });
+  const stationAudit = (action, c, detail, ok) => dAudit({ uid: c.uid || '', name: c.by || '', role: 'station', action, detail, ok });
+  function addLog(sid, truck, givenL, result, msg, job) {
+    log['L' + String(++seq).padStart(4, '0')] = { t: Date.now(), station: sid, truck, givenL, result, source: 'remote', msg, firefighter: (job && job.ff) || '', operator: (job && job.op) || '', reqT: (job && job.rt) || 0 };
+    dAudit({ uid: '', name: '', role: 'station', action: 'remote_refill_result', detail: truck + ': ' + Number(givenL).toFixed(2) + ' L, ' + result, ok: result !== 'error' });
   }
   /* what the real station does: close an approved request */
-  function finishReq(o, status, note, given) { if (o.request && o.request.status === 'approved') Object.assign(o.request, { status, note, givenL: given || 0, updated: Date.now() }); }
+  function finishReq(o, status, note, given) { const r = o.job && o.job.reqId ? o.requests[o.job.reqId] : null; if (r && r.status === 'approved') Object.assign(r, { status, note, givenL: given || 0, updated: Date.now() }); }
   const ready = (o) => { o.job = null; o.status.state = 'ready'; o.status.message = 'Scan truck card'; o.status.givenL = 0; o.status.targetL = 0; o.status.truck = ''; };
   function tick(sid, o) {
     const status = o.status, job = o.job; status.lastSeen = Date.now();
@@ -643,7 +656,7 @@ function makeDemo() {
     } else if (job.phase === 'draining' && now - job.t0 > 4000) {
       if (job.key) {
         const tk = trucks[job.key]; tk.level = Math.min(100, tk.level + status.givenL / tk.capacityL * 100); tk.levelUpdated = now;
-        addLog(sid, tk.name, status.givenL, 'ok', ''); status.state = 'done'; status.message = 'Delivered ' + status.givenL.toFixed(2) + ' L';
+        addLog(sid, tk.name, status.givenL, 'ok', '', job); status.state = 'done'; status.message = 'Delivered ' + status.givenL.toFixed(2) + ' L';
         finishReq(o, 'completed', 'Float FULL', status.givenL);
       } else { status.state = 'done'; status.message = 'Cup drained'; }
       job.phase = 'done'; job.t0 = now;
@@ -651,28 +664,29 @@ function makeDemo() {
   }
   setInterval(() => { Object.keys(stns).forEach((sid) => tick(sid, stns[sid])); }, 200);
   return {
+    trucks,
     async readAll() {
       const out = {};
-      Object.keys(stns).forEach((sid) => { const o = stns[sid]; out[sid] = { info: o.info, status: o.status }; if (o.request) out[sid].request = o.request; });
+      Object.keys(stns).forEach((sid) => { const o = stns[sid]; out[sid] = { info: o.info, status: o.status }; if (Object.keys(o.requests).length) out[sid].requests = o.requests; });
       return JSON.parse(JSON.stringify({ stations: out, trucks, log }));
     },
     async sendCommand(sid, c) {
       const o = stns[sid]; if (!o) return;
       const status = o.status, what = 'remote_' + c.action;
       if (c.action === 'stop') {
-        if (o.job && o.job.phase === 'filling') addLog(sid, status.truck, status.givenL, 'stopped', 'Stopped from website');
+        if (o.job && o.job.phase === 'filling') addLog(sid, status.truck, status.givenL, 'stopped', 'Stopped from website', o.job);
         if (o.job && (o.job.phase === 'armed' || o.job.phase === 'release')) finishReq(o, 'cancelled', 'Stopped by the operator', status.givenL);
         stationAudit(what, c, o.job ? 'Stop accepted' : 'Stop ignored, nothing running', true);
         o.job = null; status.state = 'ready'; status.message = 'Stopped'; return;
       }
-      if (c.pin !== DEMO_PIN) { status.message = 'Website command: wrong PIN'; stationAudit(what, c, 'Rejected: wrong PIN', false); return; }
+      if (opts.anyPin ? !c.pin : c.pin !== DEMO_PIN) { status.message = 'Website command: wrong PIN'; stationAudit(what, c, 'Rejected: wrong PIN', false); return; }
       if (o.job) { stationAudit(what, c, 'Rejected: station is busy', false); return; }
       if (c.action === 'drain') { o.job = { phase: 'draining', t0: Date.now(), key: null }; status.state = 'draining'; status.message = 'Draining the cup'; status.truck = ''; stationAudit(what, c, 'Drain accepted', true); return; }
       if (c.action === 'confirm') {
         const tk0 = c.truck ? trucks[c.truck] : null;
         if (c.truck && !tk0) { stationAudit(what, c, 'Rejected: unknown truck', false); return; }
         if (tk0 && tk0.capacityL * (100 - tk0.level) / 100 < 0.02) { status.message = 'Confirm refused: Truck is already full'; stationAudit(what, c, 'Rejected: Truck is already full', false); return; }
-        o.job = { phase: 'release', t0: Date.now(), key: c.truck || null };
+        o.job = { phase: 'release', t0: Date.now(), key: c.truck || null, reqId: c.rid || '', ff: c.ff || '', op: c.by || '', rt: c.rt || 0 };
         status.state = 'starting'; status.truck = ''; status.givenL = 0; status.targetL = 0; status.message = 'Confirmed. Opening Valve 2';
         stationAudit(what, c, tk0 ? 'Confirm accepted for ' + tk0.name : 'Confirm accepted', true);
         return;
@@ -680,7 +694,7 @@ function makeDemo() {
       const tk = trucks[c.truck]; if (!tk) { stationAudit(what, c, 'Rejected: unknown truck', false); return; }
       const need = tk.capacityL * (100 - tk.level) / 100;
       if (need < 0.02) { status.state = 'full'; status.message = tk.name + ' is already full'; setTimeout(() => { if (!o.job) ready(o); }, 3000); stationAudit(what, c, tk.name + ' is already full', true); return; }
-      o.job = { phase: 'filling', key: c.truck, target: Math.min(need, status.cupL) };
+      o.job = { phase: 'filling', key: c.truck, target: Math.min(need, status.cupL), op: c.by || '' };
       status.state = 'filling'; status.truck = tk.name; status.targetL = o.job.target; status.givenL = 0; status.message = 'Filling the dosing cup';
       stationAudit(what, c, 'Refill accepted for ' + tk.name, true);
     },
@@ -691,16 +705,17 @@ function makeDemo() {
       if (!o.job || o.job.phase !== 'armed') { status.message = 'Press Confirm on the website first'; return; }
       if (o.job.key && o.job.key !== key) { status.message = 'WRONG CARD. Confirmed for ' + trucks[o.job.key].name; return; }
       const need = tk.capacityL * (100 - tk.level) / 100;
-      o.job = { phase: 'filling', key, target: Math.max(0.05, Math.min(need, status.cupL)) };
+      o.job = { phase: 'filling', key, target: Math.max(0.05, Math.min(need, status.cupL)), reqId: o.job.reqId, ff: o.job.ff, op: o.job.op, rt: o.job.rt };
       status.state = 'filling'; status.truck = tk.name; status.targetL = o.job.target; status.givenL = 0; status.message = 'Filling until the float is FULL';
       stationAudit('rfid_refill', {}, tk.name + ': card scanned', true);
     },
-    async setRequest(sid, r) { const o = stns[sid]; const c = JSON.parse(JSON.stringify(r)); if (c.t && c.t['.sv']) c.t = Date.now(); o.request = c; },
-    async patchRequest(sid, patch) {
+    async setRequest(sid, id, r) { const o = stns[sid]; const c = JSON.parse(JSON.stringify(r)); if (c.t && c.t['.sv']) c.t = Date.now(); o.requests[id] = c; },
+    async patchRequest(sid, id, patch) {
       const o = stns[sid]; const c = JSON.parse(JSON.stringify(patch));
       Object.keys(c).forEach((k) => { if (c[k] && c[k]['.sv']) c[k] = Date.now(); });
-      o.request = Object.assign(o.request || {}, c);
+      o.requests[id] = Object.assign(o.requests[id] || {}, c);
     },
+    async deleteRequest(sid, id) { delete stns[sid].requests[id]; },
     async setLevel(key, pct) { trucks[key].level = pct; trucks[key].levelUpdated = Date.now(); },
     async getUser(uid) { return DS.st.users[uid] ? JSON.parse(JSON.stringify(DS.st.users[uid])) : null; },
     async createUser(uid, o) { const c = JSON.parse(JSON.stringify(o)); if (c.createdAt && c.createdAt['.sv']) c.createdAt = Date.now(); DS.st.users[uid] = c; DS.save(); },
@@ -712,9 +727,43 @@ function makeDemo() {
 }
 
 /* ---------- app state ---------- */
+/* ============================================================
+   Sample station: a simulated station shown NEXT TO the real station(s) of the real database.
+   It lives inside this browser tab only (nothing is written to Firebase), so firefighters and operators can practise the whole
+   request > confirm > scan flow. Set SAMPLE_STATION to false to hide it.
+   ============================================================ */
+const SAMPLE_STATION = true, SAMPLE_SID = 'SAMPLE';
+function withSample(real) {
+  if (!SAMPLE_STATION) return real;
+  const sim = makeDemo({ quiet: true, anyPin: true, trucks: {}, stations: { [SAMPLE_SID]: ['Sample Station', 'Practice bay (simulated)', -60] } });
+  const mine = (sid) => sid === SAMPLE_SID;
+  return Object.assign({}, real, {
+    async readAll() {
+      const d = await real.readAll();
+      /* the sample station serves the REAL trucks, but never changes their real level */
+      Object.keys(d.trucks || {}).forEach((k) => {
+        const t = d.trucks[k] || {}, lv = Number(t.level);
+        sim.trucks[k] = { name: t.name || k, capacityL: Number(t.capacityL) || 1, level: isNaN(lv) ? 20 : lv, levelUpdated: Date.now() };
+      });
+      const sd = await sim.readAll();
+      d.stations = Object.assign({}, d.stations || {});
+      d.stations[SAMPLE_SID] = Object.assign({}, sd.stations[SAMPLE_SID], { sample: true });
+      d.log = Object.assign({}, d.log || {}, sd.log);
+      return d;
+    },
+    sendCommand(sid, c) { return mine(sid) ? sim.sendCommand(sid, c) : real.sendCommand(sid, c); },
+    setRequest(sid, id, r) { return mine(sid) ? sim.setRequest(sid, id, r) : real.setRequest(sid, id, r); },
+    patchRequest(sid, id, p) { return mine(sid) ? sim.patchRequest(sid, id, p) : real.patchRequest(sid, id, p); },
+    deleteRequest(sid, id) { return mine(sid) ? sim.deleteRequest(sid, id) : real.deleteRequest(sid, id); },
+    demoScan(sid, key) { return mine(sid) ? sim.demoScan(sid, key) : Promise.resolve(); }
+  });
+}
+/* real stations first, the sample station always last */
+const stationKeys = (obj) => Object.keys(obj || {}).sort((a, b) => ((a === SAMPLE_SID) - (b === SAMPLE_SID)) || a.localeCompare(b));
+
 let backend = null, auth = null, me = null, cfg = null, pollTimer = null, fastUntil = 0, failures = 0;
 let data = { station: {}, stations: {}, trucks: {}, log: {} }, online = false;
-let selSid = null, ffSid = null, seenTrack = {}, stOnline = {}, alertedId = null, approving = {}, dismissedReq = null;
+let selSid = null, ffSid = null, seenTrack = {}, stOnline = {}, alerted = new Set(), pruned = new Set(), approving = {}, dismissedReq = null, reqMsgUntil = 0;
 const store = { get(k) { try { return sessionStorage.getItem(k); } catch (e) { return null; } }, set(k, v) { try { v == null ? sessionStorage.removeItem(k) : sessionStorage.setItem(k, v); } catch (e) {} } };
 
 const STATE_STYLE = {
@@ -738,6 +787,7 @@ function ago(ts) {
   return Math.round(s / 86400) + ' d ago';
 }
 const fmtL = (n) => (Number(n) || 0).toFixed(2) + ' L';
+const fmtDur = (ms) => { const sec = Math.max(0, Math.round(ms / 1000)); return sec < 60 ? sec + ' s' : Math.floor(sec / 60) + ' min ' + String(sec % 60).padStart(2, '0') + ' s'; };
 function setNotice(text, kind) { const n = $('notice'); n.textContent = text || ''; n.className = kind || ''; }
 
 /* ---------- tank drawing ---------- */
@@ -862,7 +912,16 @@ function renderLog() {
     const r = e.result || 'ok';
     res.className = 'res ' + (r === 'ok' ? 'ok' : r === 'stopped' ? 'warn' : 'bad');
     res.textContent = r === 'ok' ? 'Delivered' : r === 'stopped' ? 'Stopped' : (e.msg || 'Failed');
-    li.append(when, what, res); ul.appendChild(li);
+    li.append(when, what, res);
+    const bits = [];
+    if (e.firefighter) bits.push('Firefighter: ' + e.firefighter);
+    if (e.operator) bits.push((e.firefighter ? 'Confirmed by: ' : 'Started by: ') + e.operator);
+    if (e.reqT) {
+      bits.push('Requested ' + new Date(e.reqT).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }));
+      if (e.t > e.reqT) bits.push('finished ' + fmtDur(e.t - e.reqT) + ' after the request');
+    }
+    if (bits.length) { const sub = document.createElement('span'); sub.className = 'sub'; sub.textContent = bits.join(' \u00B7 '); li.appendChild(sub); }
+    ul.appendChild(li);
   });
 }
 
@@ -904,7 +963,7 @@ function stationOnline(sid, st) {
   return !!seen && (Date.now() - tr.local < 15000);
 }
 function ensureStation(stations) {
-  const keys = Object.keys(stations).sort();
+  const keys = stationKeys(stations);
   if (me.role === 'firefighter') { if (ffSid && !stations[ffSid]) ffSid = null; return; }
   const want = (me.role === 'operator' && me.station && stations[me.station]) ? me.station : (selSid && stations[selSid] ? selSid : (store.get('ws.sid') && stations[store.get('ws.sid')] ? store.get('ws.sid') : keys[0] || null));
   selSid = want;
@@ -920,11 +979,20 @@ async function refresh() {
     data = d; online = !!(selSid && stOnline[selSid]);
     $('cloudDot').className = 'dot good'; $('cloudTxt').textContent = 'Cloud connected';
     if (me.role === 'firefighter') renderFf();
-    else { fillStationSel(); renderTrucks(); renderStation(); renderLog(); renderReq(); watchApproval(); }
+    else { fillStationSel(); renderTrucks(); renderStation(); renderLog(); renderReq(); watchApproval(); pruneOld(); }
     if (me.role === 'admin' && Date.now() - lastAdminLoad > 8000) loadAdmin();
   } catch (e) {
     failures++; online = false;
-    if (/HTTP 40[13]/.test(e.message) && failures >= 2) { doSignOut('', 'Your session has ended or this account was disabled. Please sign in again.'); return; }
+    if (/HTTP 40[13]/.test(e.message) && failures >= 2) {
+      /* Only sign out when the ACCOUNT is the problem. If the account is fine, the database rules are refusing a path (old rules still published). */
+      let prof = null, gone = false;
+      try { prof = await backend.getUser(me.uid); } catch (e2) { if (/HTTP 40[13]/.test(e2.message)) gone = true; }
+      if (gone || !prof || prof.status !== 'active') { doSignOut('', 'Your session has ended or this account was disabled. Please sign in again.'); return; }
+      $('cloudDot').className = 'dot bad'; $('cloudTxt').textContent = 'Database rules need updating';
+      if (me.role !== 'firefighter') setNotice('The database refused to read the water stations. Publish the new database.rules.json in Firebase (Realtime Database > Rules), then reload.', 'err');
+      else ffNote('The database refused to read the water stations. Ask the admin to publish the new database.rules.json.', 'err');
+      return;
+    }
     $('cloudDot').className = 'dot bad'; $('cloudTxt').textContent = 'Cloud unreachable';
     if (me.role !== 'firefighter') renderStation();
   }
@@ -1011,7 +1079,7 @@ function renderUsers() {
       else {
       if (u.role === 'operator') {
         const sel = document.createElement('select'); sel.className = 'stsel'; sel.setAttribute('aria-label', 'Station of ' + (u.name || 'operator'));
-        [''].concat(Object.keys(data.stations || {}).sort()).forEach((k) => { const o = document.createElement('option'); o.value = k; o.textContent = k ? (((data.stations[k] || {}).info || {}).name || k) : 'Any station'; sel.appendChild(o); });
+        [''].concat(stationKeys(data.stations).filter((k) => !(data.stations[k] || {}).sample)).forEach((k) => { const o = document.createElement('option'); o.value = k; o.textContent = k ? (((data.stations[k] || {}).info || {}).name || k) : 'Any station'; sel.appendChild(o); });
         sel.value = u.station || '';
         sel.addEventListener('change', () => changeUser(uid, { station: sel.value || null }, 'user_station'));
         acts.append(sel);
@@ -1062,7 +1130,7 @@ async function enterApp(uid, expectedRole, interactive) {
   $('whoName').textContent = me.name || 'Signed in';
   const wr = $('whoRole'); wr.textContent = admin ? 'Admin' : ff ? 'Firefighter' : 'Operator'; wr.className = 'badge' + (admin ? ' admin' : '');
   $('adminPanel').hidden = !admin;
-  seenTrack = {}; stOnline = {}; alertedId = null; approving = {}; dismissedReq = null; selSid = null; ffSid = store.get('ws.ffsid');
+  seenTrack = {}; stOnline = {}; alerted = new Set(); pruned = new Set(); approving = {}; dismissedReq = null; selSid = null; ffSid = store.get('ws.ffsid');
   lastAdminLoad = 0; adminTab = 'audit'; setAdminTabUi();
   $('opMain').hidden = ff; $('ffView').hidden = !ff; $('stationSel').hidden = ff; $('stnPill').hidden = ff; $('reqPanel').hidden = true;
   $('alertBtn').hidden = ff || !('Notification' in window) || Notification.permission !== 'default';
@@ -1225,7 +1293,7 @@ async function start(c) {
   cfg = c; document.body.classList.toggle('demo', !!c.demo); show('bootmsg');
   try { auth = c.demo ? makeDemoAuth() : await makeFirebaseAuth(c); }
   catch (e) { showConnect(); const er = $('connectErr'); er.textContent = authError(e); er.hidden = false; return; }
-  backend = c.demo ? makeDemo() : makeFirebase(c.dbUrl, () => auth.token());
+  backend = c.demo ? makeDemo() : withSample(makeFirebase(c.dbUrl, () => auth.token()));
   $('where').textContent = c.demo ? 'simulated station' : new URL(c.dbUrl).host;
   const u = await auth.restore();
   if (u) { try { await enterApp(u.uid, null, false); return; } catch (e) { try { await auth.signOut(); } catch (x) {} } }
@@ -1274,28 +1342,33 @@ setInterval(() => { if (backend && me && !document.hidden && me.role === 'firefi
    Station selector (operator / admin)
    ============================================================ */
 function fillStationSel() {
-  const sel = $('stationSel'), keys = Object.keys(data.stations).sort();
+  const sel = $('stationSel'), keys = stationKeys(data.stations);
   const sig = keys.map((k) => k + ':' + ((data.stations[k].info || {}).name || '')).join('|');
   if (sel.dataset.sig !== sig) {
     sel.textContent = '';
-    keys.forEach((k) => { const o = document.createElement('option'); o.value = k; o.textContent = (data.stations[k].info || {}).name || k; sel.appendChild(o); });
+    keys.forEach((k) => { const o = document.createElement('option'); o.value = k; o.textContent = ((data.stations[k].info || {}).name || k) + (data.stations[k].sample ? ' (sample)' : ''); sel.appendChild(o); });
     sel.dataset.sig = sig;
   }
   if (selSid) sel.value = selSid;
   sel.hidden = keys.length === 0;
   sel.disabled = me.role === 'operator' && !!me.station;
 }
-$('stationSel').addEventListener('change', () => { selSid = $('stationSel').value; store.set('ws.sid', selSid); alertedId = null; fastUntil = Date.now() + 3000; refresh(); });
+$('stationSel').addEventListener('change', () => { selSid = $('stationSel').value; store.set('ws.sid', selSid); fastUntil = Date.now() + 3000; refresh(); });
 
 /* ============================================================
    Refill requests: helpers shared by both sides
    ============================================================ */
-const REQ_MAX_AGE = 30 * 60 * 1000;
+const REQ_MAX_AGE = 30 * 60 * 1000, MAX_QUEUE = 5;
 const reqActive = (r) => !!r && (r.status === 'pending' || r.status === 'approved') && (Date.now() - (r.t || 0) < REQ_MAX_AGE);
 const stName = (sid) => ((data.stations[sid] || {}).info || {}).name || sid;
+/* The queue of a station: every request is its own entry, oldest first. One of them at a time is "approved" (being served). */
+const reqsOf = (sid) => { const m = ((data.stations[sid] || {}).requests) || {}; return Object.keys(m).map((k) => Object.assign({}, m[k], { id: k })); };
+const activeOf = (sid) => reqsOf(sid).filter(reqActive).sort((a, b) => (a.t || 0) - (b.t || 0));
+const currentOf = (sid) => activeOf(sid).find((r) => r.status === 'approved') || null;
+const queueOf = (sid) => activeOf(sid).filter((r) => r.status === 'pending');
 
 /* ============================================================
-   Operator side: notification + Confirm
+   Operator side: notification + queue + Confirm
    ============================================================ */
 let audioCtx = null;
 function chime() {
@@ -1309,87 +1382,107 @@ function chime() {
     });
   } catch (e) {}
 }
-function notifyOperator(req) {
+function notifyOperator(req, count) {
   chime();
-  try { if ('Notification' in window && Notification.permission === 'granted') new Notification('AquaDock: refill request', { body: req.name + ' needs water for ' + (req.truckName || req.truck) + ' at ' + stName(selSid) }); } catch (e) {}
+  try { if ('Notification' in window && Notification.permission === 'granted') new Notification('AquaDock: refill request', { body: (count > 1 ? count + ' new requests, latest: ' : '') + req.name + ' needs water for ' + (req.truckName || req.truck) + ' at ' + stName(selSid) }); } catch (e) {}
 }
 $('alertBtn').addEventListener('click', async () => { try { await Notification.requestPermission(); } catch (e) {} $('alertBtn').hidden = Notification.permission !== 'default'; });
-function reqMsg(text, kind) { const h = $('reqHint'); h.textContent = text || ''; h.style.color = kind === 'err' ? 'var(--bad)' : kind === 'ok' ? 'var(--good)' : ''; }
+function reqMsg(text, kind) {
+  const h = $('reqHint'); h.textContent = text || ''; h.style.color = kind === 'err' ? 'var(--bad)' : kind === 'ok' ? 'var(--good)' : '';
+  reqMsgUntil = text ? Date.now() + 8000 : 0;
+}
 
 function renderReq() {
-  const panel = $('reqPanel'), r = (data.station || {}).request, st = (data.station || {}).status || {};
-  const act = reqActive(r);
-  const cancelledOpen = !!r && r.status === 'cancelled' && st.state === 'armed' && Date.now() - (r.t || 0) < REQ_MAX_AGE;
-  document.title = act && r.status === 'pending' ? '\uD83D\uDD14 Refill request \u00B7 AquaDock' : 'AquaDock';
-  if (!act && !cancelledOpen) { panel.hidden = true; return; }
-  panel.hidden = false;
-  if (act && r.status === 'pending' && alertedId !== r.id) { alertedId = r.id; notifyOperator(r); }
-  const who = r.name || 'A firefighter', tr = r.truckName || r.truck;
-  $('reqAge').textContent = 'requested ' + ago(r.t);
-  panel.classList.toggle('ok', act && r.status === 'approved');
-  if (cancelledOpen) {
-    $('reqText').textContent = who + ' cancelled the request, but the station is still waiting for a card scan.';
-    $('reqActs').hidden = true; reqMsg('Press \u201CStop now\u201D to close the scan window and Valve 2.', 'err'); return;
-  }
-  if (r.status === 'pending') {
-    $('reqText').textContent = '\uD83D\uDE92 ' + who + ' needs water for ' + tr + ' at ' + stName(selSid) + '.';
-    $('reqActs').hidden = false; $('reqOk').disabled = !canControl(); $('reqNo').disabled = false;
-    if (!$('reqHint').textContent || r.note) reqMsg(r.note ? r.note : 'Confirm opens Valve 2. Valve 1 and the pump start only when ' + tr + '\u2019s RFID card is scanned.', r.note ? 'err' : '');
-  } else {
-    const live = st.state === 'armed' ? 'Valve 2 is open. Waiting for ' + who + ' to scan the RFID card.' : (st.message || '');
-    $('reqText').textContent = 'Confirmed for ' + who + ' (' + tr + '). ' + live;
-    $('reqActs').hidden = true; reqMsg('');
+  const panel = $('reqPanel'), st = (data.station || {}).status || {};
+  const cur = selSid ? currentOf(selSid) : null, queue = selSid ? queueOf(selSid) : [];
+  const cancelledOpen = st.state === 'armed' && !cur && selSid && reqsOf(selSid).some((r) => r.status === 'cancelled' && Date.now() - (r.t || 0) < REQ_MAX_AGE);
+  document.title = queue.length ? '\uD83D\uDD14 (' + queue.length + ') Refill request \u00B7 AquaDock' : 'AquaDock';
+  if (!cur && !queue.length && !cancelledOpen) { panel.hidden = true; return; }
+  panel.hidden = false; panel.classList.toggle('ok', !!cur);
+  const fresh = queue.filter((r) => !alerted.has(r.id));
+  fresh.forEach((r) => alerted.add(r.id));
+  if (fresh.length) notifyOperator(fresh[fresh.length - 1], fresh.length);
+  $('reqAge').textContent = queue.length ? queue.length + ' waiting' : '';
+  $('reqText').textContent = cur
+    ? 'Serving ' + (cur.name || 'a firefighter') + ' (' + (cur.truckName || cur.truck) + '). ' + (st.state === 'armed' ? 'Valve 2 is open. Waiting for the RFID scan.' : (st.message || ''))
+    : cancelledOpen ? 'A firefighter cancelled, but the station is still waiting for a card scan. Press \u201CStop now\u201D to close Valve 2.'
+    : 'No truck is being served. Confirm the first request below.';
+  $('reqActs').hidden = !queue.length;
+  const list = $('reqList'); list.textContent = '';
+  queue.forEach((r, i) => {
+    const row = document.createElement('div'); row.className = 'reqrow';
+    const who = document.createElement('div'); who.className = 'who';
+    who.textContent = '#' + (i + 1) + ' ' + (r.name || 'Firefighter') + ' \u00B7 ' + (r.truckName || r.truck) + ' \u00B7 waiting ' + fmtDur(Date.now() - (r.t || Date.now()));
+    if (r.note) { const n = document.createElement('div'); n.className = 'hint'; n.style.color = 'var(--bad)'; n.textContent = r.note; who.appendChild(n); }
+    const ok = document.createElement('button'); ok.type = 'button'; ok.className = 'btn'; ok.textContent = 'Confirm & open Valve 2';
+    ok.disabled = !canControl() || !!cur;
+    ok.addEventListener('click', () => approveReq(r));
+    const no = document.createElement('button'); no.type = 'button'; no.className = 'btn line'; no.textContent = 'Decline';
+    no.addEventListener('click', () => declineReq(r));
+    row.append(who, ok, no); list.appendChild(row);
+  });
+  if (Date.now() > reqMsgUntil) {
+    const h = $('reqHint'); h.style.color = '';
+    h.textContent = !queue.length ? '' : cur ? 'Finish the current truck before confirming the next one.' : 'Confirm opens Valve 2. Valve 1 and the pump start only when that truck\u2019s RFID card is scanned.';
   }
 }
-$('reqOk').addEventListener('click', async () => {
-  const r = (data.station || {}).request;
-  if (!r || r.status !== 'pending') return;
+async function approveReq(r) {
+  if (currentOf(selSid)) { reqMsg('Finish the current truck first.', 'err'); return; }
   const pin = $('reqPin').value.trim();
   if (!pin) { reqMsg('Enter the control PIN first.', 'err'); $('reqPin').focus(); return; }
-  $('reqOk').disabled = true;
-  const ok = await send({ action: 'confirm', truck: r.truck, pin }, 'Confirm sent.', 'Confirm for ' + r.name + ' (' + (r.truckName || r.truck) + ')');
+  const cmd = { action: 'confirm', truck: r.truck, pin, rid: r.id, ff: r.name || '' };
+  if (typeof r.t === 'number') cmd.rt = r.t;
+  const ok = await send(cmd, 'Confirm sent.', 'Confirm for ' + r.name + ' (' + (r.truckName || r.truck) + ')');
   if (!ok) { reqMsg('Could not send the confirm. Try again.', 'err'); return; }
   try {
-    await backend.patchRequest(selSid, { status: 'approved', approvedBy: me.name, approvedAt: STAMP, note: '' });
+    await backend.patchRequest(selSid, r.id, { status: 'approved', approvedBy: me.name, approvedAt: STAMP, note: '' });
     approving[r.id] = Date.now();
     audit('req_approve', 'Confirmed ' + r.name + ' (' + (r.truckName || r.truck) + ') at ' + stName(selSid));
     reqMsg('Confirmed. Valve 2 is opening.', 'ok'); fastUntil = Date.now() + 8000; refresh();
   } catch (e) { reqMsg('Confirm was sent to the station, but the request could not be updated: ' + e.message, 'err'); }
-});
-$('reqNo').addEventListener('click', async () => {
-  const r = (data.station || {}).request;
-  if (!r || r.status !== 'pending') return;
+}
+async function declineReq(r) {
   if (!window.confirm('Decline the request from ' + (r.name || 'this firefighter') + '?')) return;
-  try { await backend.patchRequest(selSid, { status: 'declined', declinedBy: me.name }); audit('req_decline', 'Declined ' + r.name + ' (' + (r.truckName || r.truck) + ') at ' + stName(selSid)); refresh(); }
+  try { await backend.patchRequest(selSid, r.id, { status: 'declined', declinedBy: me.name }); audit('req_decline', 'Declined ' + r.name + ' (' + (r.truckName || r.truck) + ') at ' + stName(selSid)); refresh(); }
   catch (e) { reqMsg('Could not decline: ' + e.message, 'err'); }
-});
-/* If the station did not take the Confirm (wrong PIN, truck offline...), put the request back to "pending" so it is not stuck. */
+}
+/* If the station did not take the Confirm (wrong PIN, truck offline...), put the request back in the queue with the reason. */
 function watchApproval() {
-  const r = (data.station || {}).request, st = (data.station || {}).status || {};
-  if (!r || r.status !== 'approved' || !approving[r.id] || Date.now() - approving[r.id] < 8000 || st.state !== 'ready') return;
+  const r = selSid ? currentOf(selSid) : null, st = (data.station || {}).status || {};
+  if (!r || !approving[r.id] || Date.now() - approving[r.id] < 8000 || st.state !== 'ready') return;
   delete approving[r.id];
   const why = st.message || 'no reason given';
-  backend.patchRequest(selSid, { status: 'pending', note: 'The station did not accept the confirm: ' + why }).catch(() => {});
+  backend.patchRequest(selSid, r.id, { status: 'pending', note: 'The station did not accept the confirm: ' + why }).catch(() => {});
   reqMsg('The station did not accept the confirm (' + why + '). Check the PIN and try again.', 'err');
+}
+/* Housekeeping: remove queue entries older than 2 hours (operators and admins only). */
+function pruneOld() {
+  let n = 0;
+  Object.keys(data.stations).forEach((sid) => reqsOf(sid).forEach((r) => {
+    if (n < 3 && !pruned.has(r.id) && Date.now() - (r.updated || r.t || 0) > 2 * 3600 * 1000) { pruned.add(r.id); n++; backend.deleteRequest(sid, r.id).catch(() => {}); }
+  }));
 }
 
 /* ============================================================
-   Firefighter side: choose a station, request, follow the steps
+   Firefighter side: choose a station, join the queue, follow the steps
    ============================================================ */
 let ffTruckSig = '';
 function myReq() {
   let best = null, bestSid = null;
-  Object.keys(data.stations).forEach((sid) => {
-    const r = data.stations[sid].request;
-    if (r && r.uid === me.uid && (!best || (r.t || 0) > (best.t || 0))) { best = r; bestSid = sid; }
-  });
+  Object.keys(data.stations).forEach((sid) => reqsOf(sid).forEach((r) => {
+    if (r.uid === me.uid && (!best || (r.t || 0) > (best.t || 0))) { best = r; bestSid = sid; }
+  }));
   if (best && best.id === dismissedReq) return { r: null, sid: null };
   if (best && !reqActive(best) && (best.status === 'pending' || best.status === 'approved' || Date.now() - (best.t || 0) > REQ_MAX_AGE)) return { r: null, sid: null };
   return { r: best, sid: bestSid };
 }
-function ffStage(r, st) {
+function ffStage(r, st, sid) {
   const mine = st.truck === r.truckName, S = r.status;
-  if (S === 'pending') return { i: 0, text: 'Waiting for the station operator to confirm\u2026' + (r.note ? ' (' + r.note + ')' : ''), cancel: true };
+  if (S === 'pending') {
+    const q = queueOf(sid), pos = Math.max(0, q.findIndex((x) => x.id === r.id)), ahead = pos + (currentOf(sid) ? 1 : 0);
+    const where = ahead === 0 ? 'You are next.' : 'You are in the queue: ' + ahead + (ahead === 1 ? ' truck is' : ' trucks are') + ' ahead of you.';
+    return { i: 0, text: where + ' Waiting for the station operator to confirm\u2026' + (r.note ? ' (' + r.note + ')' : ''), cancel: true };
+  }
   if (S === 'declined') return { i: 0, end: 'bad', text: 'The operator declined this request. Pick another station or try again.' };
   if (S === 'cancelled') return { i: 0, end: 'bad', text: r.note ? 'Cancelled: ' + r.note + '.' : 'This request was cancelled.' };
   if (S === 'expired') return { i: 2, end: 'bad', text: 'Time ran out before the RFID card was scanned. Send a new request.' };
@@ -1422,27 +1515,25 @@ function renderFf() {
 
   /* station list */
   const list = $('ffStations'); list.textContent = '';
-  const keys = Object.keys(data.stations).sort();
+  const keys = stationKeys(data.stations);
   $('ffNoSt').hidden = keys.length > 0;
   if (!ffSid || !data.stations[ffSid]) ffSid = null;
   keys.forEach((k) => {
-    const s = data.stations[k], info = s.info || {}, on = !!stOnline[k];
-    const other = s.request && reqActive(s.request) && s.request.uid !== me.uid;
+    const info = data.stations[k].info || {}, on = !!stOnline[k], q = activeOf(k).length, full = q >= MAX_QUEUE;
     const b = document.createElement('button'); b.type = 'button'; b.className = 'stbtn' + (ffSid === k ? ' on' : '');
-    b.disabled = !on || other || active;
-    const nm = document.createElement('span'); nm.className = 'nm'; nm.textContent = info.name || k;
+    b.disabled = !on || full || active;
+    const nm = document.createElement('span'); nm.className = 'nm'; nm.textContent = (info.name || k) + (data.stations[k].sample ? ' \u00B7 SAMPLE' : '');
     const loc = document.createElement('span'); loc.className = 'loc'; loc.textContent = info.location || '';
     const st = document.createElement('span'); st.className = 'st';
-    const dot = document.createElement('i'); dot.className = 'dot ' + (!on ? 'bad' : other ? 'warn' : 'good');
-    st.append(dot, document.createTextNode(!on ? 'Offline' : other ? 'Busy: another truck is waiting' : 'Available'));
+    const dot = document.createElement('i'); dot.className = 'dot ' + (!on ? 'bad' : q ? 'warn' : 'good');
+    st.append(dot, document.createTextNode(!on ? 'Offline' : full ? 'Queue full' : q ? 'Queue: ' + q + (q === 1 ? ' truck' : ' trucks') + ' ahead' : 'Available now'));
     b.append(nm, loc, st);
     b.addEventListener('click', () => { ffSid = k; store.set('ws.ffsid', k); renderFf(); });
     list.appendChild(b);
   });
-  const chosen = ffSid && data.stations[ffSid];
-  const canAsk = !!chosen && !!stOnline[ffSid] && !active && !!tsel.value && !(chosen.request && reqActive(chosen.request) && chosen.request.uid !== me.uid);
+  const canAsk = !!ffSid && !!stOnline[ffSid] && !active && !!tsel.value && activeOf(ffSid).length < MAX_QUEUE;
   $('ffRequest').disabled = !canAsk;
-  $('ffRequest').textContent = chosen ? 'Request refill at ' + stName(ffSid) : 'Request refill';
+  $('ffRequest').textContent = ffSid ? 'Join the queue at ' + stName(ffSid) : 'Request refill';
   $('ffNewPanel').hidden = !!active;
 
   /* progress of my request */
@@ -1450,7 +1541,7 @@ function renderFf() {
   if (!r) { rp.hidden = true; return; }
   rp.hidden = false;
   const stt = (data.stations[sid] || {}).status || {};
-  const g = ffStage(r, stt);
+  const g = ffStage(r, stt, sid);
   $('ffReqTitle').textContent = stName(sid) + ' \u00B7 ' + (r.truckName || r.truck);
   $('ffReqAge').textContent = ago(r.t);
   [...$('ffSteps').children].forEach((li, n) => {
@@ -1461,18 +1552,19 @@ function renderFf() {
   $('ffBarWrap').hidden = !g.progress; $('ffBar').style.width = (target > 0 ? Math.min(100, given / target * 100) : 0) + '%';
   $('ffCancel').hidden = !g.cancel;
   $('ffNew').hidden = !g.end;
-  $('ffScan').hidden = !(cfg && cfg.demo && stt.state === 'armed' && !g.end);
+  $('ffScan').hidden = !((cfg && cfg.demo || (data.stations[sid] || {}).sample) && stt.state === 'armed' && !g.end);
 }
 $('ffTruck').addEventListener('change', () => { store.set('ws.fftruck', $('ffTruck').value); renderFf(); });
 function ffNote(t, kind) { const n = $('ffNote'); n.textContent = t || ''; n.style.color = kind === 'err' ? 'var(--bad)' : kind === 'ok' ? 'var(--good)' : ''; }
 $('ffRequest').addEventListener('click', async () => {
-  const key = $('ffTruck').value, tk = data.trucks[key], sid = ffSid, s = data.stations[sid];
-  if (!sid || !s || !tk) return;
+  const key = $('ffTruck').value, tk = data.trucks[key], sid = ffSid;
+  if (!sid || !data.stations[sid] || !tk) return;
   if (!stOnline[sid]) { ffNote('That station is offline. Pick another one.', 'err'); return; }
-  if (s.request && reqActive(s.request) && s.request.uid !== me.uid) { ffNote('Another truck is already waiting at that station.', 'err'); return; }
+  if (activeOf(sid).length >= MAX_QUEUE) { ffNote('The queue at that station is full. Try another station.', 'err'); return; }
   $('ffRequest').disabled = true; ffNote('');
+  const id = Date.now() + '-' + Math.floor(Math.random() * 1000);
   try {
-    await backend.setRequest(sid, { id: Date.now() + '-' + Math.floor(Math.random() * 1000), uid: me.uid, name: me.name || 'Firefighter', truck: key, truckName: tk.name || key, status: 'pending', t: STAMP });
+    await backend.setRequest(sid, id, { id, uid: me.uid, name: me.name || 'Firefighter', truck: key, truckName: tk.name || key, status: 'pending', t: STAMP });
     dismissedReq = null;
     audit('ff_request', 'Requested a refill for ' + (tk.name || key) + ' at ' + stName(sid));
     fastUntil = Date.now() + 8000; refresh();
@@ -1481,7 +1573,7 @@ $('ffRequest').addEventListener('click', async () => {
 $('ffCancel').addEventListener('click', async () => {
   const { r, sid } = myReq(); if (!r || !reqActive(r)) return;
   if (!window.confirm('Cancel your refill request?')) return;
-  try { await backend.patchRequest(sid, { status: 'cancelled', note: 'Cancelled by the firefighter' }); audit('ff_cancel', 'Cancelled the request at ' + stName(sid)); refresh(); }
+  try { await backend.patchRequest(sid, r.id, { status: 'cancelled', note: 'Cancelled by the firefighter' }); audit('ff_cancel', 'Cancelled the request at ' + stName(sid)); refresh(); }
   catch (e) { ffNote('Could not cancel: ' + e.message, 'err'); }
 });
 $('ffNew').addEventListener('click', () => { const { r } = myReq(); dismissedReq = r ? r.id : null; ffNote(''); renderFf(); });
