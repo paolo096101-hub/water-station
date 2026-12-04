@@ -630,10 +630,10 @@ function makeDemo(opts) {
   };
   const log = {};
   let seq = 0;
-  const mkStation = (name, location, rssi) => ({ info: { name, location }, requests: {}, status: { state: 'ready', message: 'Scan truck card', truck: '', givenL: 0, targetL: 0, cupL: 1.0, rssi, lastScan: '', lastSeen: Date.now() }, job: null, request: null });
-  const defs = opts.stations || { S1: ['Water Station 1', 'Main gate', -57], S2: ['Water Station 2', 'East depot', -71] };
+  const mkStation = (name, location, rssi, auto) => ({ auto: !!auto, info: { name, location, auto: !!auto }, requests: {}, status: { state: 'ready', message: 'Scan truck card', truck: '', givenL: 0, targetL: 0, cupL: 1.0, rssi, lastScan: '', lastSeen: Date.now() }, job: null, request: null });
+  const defs = opts.stations || { S1: ['Water Station 1', 'Main gate', -57, true], S2: ['Water Station 2 (operator confirms)', 'East depot', -71, false] };
   const stns = {};
-  Object.keys(defs).forEach((k) => { stns[k] = mkStation(defs[k][0], defs[k][1], defs[k][2]); });
+  Object.keys(defs).forEach((k) => { stns[k] = mkStation(defs[k][0], defs[k][1], defs[k][2], defs[k][3]); });
   const stationAudit = (action, c, detail, ok) => dAudit({ uid: c.uid || '', name: c.by || '', role: 'station', action, detail, ok });
   function addLog(sid, truck, givenL, result, msg, job) {
     log['L' + String(++seq).padStart(4, '0')] = { t: Date.now(), station: sid, truck, givenL, result, source: 'remote', msg, firefighter: (job && job.ff) || '', operator: (job && job.op) || '', reqT: (job && job.rt) || 0 };
@@ -642,9 +642,25 @@ function makeDemo(opts) {
   /* what the real station does: close an approved request */
   function finishReq(o, status, note, given) { const r = o.job && o.job.reqId ? o.requests[o.job.reqId] : null; if (r && r.status === 'approved') Object.assign(r, { status, note, givenL: given || 0, updated: Date.now() }); }
   const ready = (o) => { o.job = null; o.status.state = 'ready'; o.status.message = 'Scan truck card'; o.status.givenL = 0; o.status.targetL = 0; o.status.truck = ''; };
+  /* Confirm (by the operator, or by the station itself in automatic mode): Valve 2 opens, then wait for the card */
+  function startConfirm(o, key, reqId, ff, op, rt) {
+    o.job = { phase: 'release', t0: Date.now(), key: key || null, reqId: reqId || '', ff: ff || '', op: op || '', rt: rt || 0 };
+    Object.assign(o.status, { state: 'starting', truck: '', givenL: 0, targetL: 0, message: 'Confirmed. Opening Valve 2' });
+  }
+  const needL = (tk) => tk.capacityL * (100 - tk.level) / 100;
+  /* AUTOMATIC MODE: a free station takes the oldest pending request by itself (no operator Confirm) */
+  function autoNext(o) {
+    const pend = Object.keys(o.requests).map((k) => Object.assign({ id: k }, o.requests[k])).filter((r) => r.status === 'pending' && Date.now() - (r.t || 0) < 1800000).sort((a, b) => (a.t || 0) - (b.t || 0));
+    if (!pend.length) return;
+    const r = pend[0], tk = trucks[r.truck], q = o.requests[r.id];
+    if (!tk) { Object.assign(q, { status: 'failed', note: 'Unknown truck', updated: Date.now() }); return; }
+    if (needL(tk) < 0.02) { Object.assign(q, { status: 'failed', note: 'Truck is already full', updated: Date.now() }); return; }
+    Object.assign(q, { status: 'approved', approvedBy: 'Automatic', approvedAt: Date.now(), note: '' });
+    startConfirm(o, r.truck, r.id, r.name, 'Automatic', r.t);
+  }
   function tick(sid, o) {
     const status = o.status, job = o.job; status.lastSeen = Date.now();
-    if (!job) return;
+    if (!job) { if (o.auto) autoNext(o); return; }
     const now = Date.now();
     if (job.phase === 'release') {                       /* Confirm: Valve 2 opens */
       if (now - job.t0 > 1500) { job.phase = 'armed'; job.t0 = now; status.state = 'armed'; status.message = 'Valve 2 is open. Scan the truck card'; status.truck = ''; }
@@ -686,8 +702,7 @@ function makeDemo(opts) {
         const tk0 = c.truck ? trucks[c.truck] : null;
         if (c.truck && !tk0) { stationAudit(what, c, 'Rejected: unknown truck', false); return; }
         if (tk0 && tk0.capacityL * (100 - tk0.level) / 100 < 0.02) { status.message = 'Confirm refused: Truck is already full'; stationAudit(what, c, 'Rejected: Truck is already full', false); return; }
-        o.job = { phase: 'release', t0: Date.now(), key: c.truck || null, reqId: c.rid || '', ff: c.ff || '', op: c.by || '', rt: c.rt || 0 };
-        status.state = 'starting'; status.truck = ''; status.givenL = 0; status.targetL = 0; status.message = 'Confirmed. Opening Valve 2';
+        startConfirm(o, c.truck, c.rid, c.ff, c.by, c.rt);
         stationAudit(what, c, tk0 ? 'Confirm accepted for ' + tk0.name : 'Confirm accepted', true);
         return;
       }
@@ -735,7 +750,7 @@ function makeDemo(opts) {
 const SAMPLE_STATION = true, SAMPLE_SID = 'SAMPLE';
 function withSample(real) {
   if (!SAMPLE_STATION) return real;
-  const sim = makeDemo({ quiet: true, anyPin: true, trucks: {}, stations: { [SAMPLE_SID]: ['Sample Station', 'Practice bay (simulated)', -60] } });
+  const sim = makeDemo({ quiet: true, anyPin: true, trucks: {}, stations: { [SAMPLE_SID]: ['Sample Station', 'Practice bay (simulated)', -60, true] } });
   const mine = (sid) => sid === SAMPLE_SID;
   return Object.assign({}, real, {
     async readAll() {
@@ -1395,10 +1410,12 @@ function reqMsg(text, kind) {
 function renderReq() {
   const panel = $('reqPanel'), st = (data.station || {}).status || {};
   const cur = selSid ? currentOf(selSid) : null, queue = selSid ? queueOf(selSid) : [];
+  const auto = !!(((data.station || {}).info || {}).auto);
   const cancelledOpen = st.state === 'armed' && !cur && selSid && reqsOf(selSid).some((r) => r.status === 'cancelled' && Date.now() - (r.t || 0) < REQ_MAX_AGE);
   document.title = queue.length ? '\uD83D\uDD14 (' + queue.length + ') Refill request \u00B7 AquaDock' : 'AquaDock';
   if (!cur && !queue.length && !cancelledOpen) { panel.hidden = true; return; }
   panel.hidden = false; panel.classList.toggle('ok', !!cur);
+  panel.querySelector('h2').textContent = auto ? 'Firefighter refill queue (automatic)' : 'Firefighter refill queue';
   const fresh = queue.filter((r) => !alerted.has(r.id));
   fresh.forEach((r) => alerted.add(r.id));
   if (fresh.length) notifyOperator(fresh[fresh.length - 1], fresh.length);
@@ -1406,24 +1423,28 @@ function renderReq() {
   $('reqText').textContent = cur
     ? 'Serving ' + (cur.name || 'a firefighter') + ' (' + (cur.truckName || cur.truck) + '). ' + (st.state === 'armed' ? 'Valve 2 is open. Waiting for the RFID scan.' : (st.message || ''))
     : cancelledOpen ? 'A firefighter cancelled, but the station is still waiting for a card scan. Press \u201CStop now\u201D to close Valve 2.'
-    : 'No truck is being served. Confirm the first request below.';
-  $('reqActs').hidden = !queue.length;
+    : auto ? 'Automatic mode: the station starts the next truck by itself.' : 'No truck is being served. Confirm the first request below.';
+  $('reqActs').hidden = !queue.length || auto;
   const list = $('reqList'); list.textContent = '';
   queue.forEach((r, i) => {
     const row = document.createElement('div'); row.className = 'reqrow';
     const who = document.createElement('div'); who.className = 'who';
     who.textContent = '#' + (i + 1) + ' ' + (r.name || 'Firefighter') + ' \u00B7 ' + (r.truckName || r.truck) + ' \u00B7 waiting ' + fmtDur(Date.now() - (r.t || Date.now()));
     if (r.note) { const n = document.createElement('div'); n.className = 'hint'; n.style.color = 'var(--bad)'; n.textContent = r.note; who.appendChild(n); }
-    const ok = document.createElement('button'); ok.type = 'button'; ok.className = 'btn'; ok.textContent = 'Confirm & open Valve 2';
-    ok.disabled = !canControl() || !!cur;
-    ok.addEventListener('click', () => approveReq(r));
-    const no = document.createElement('button'); no.type = 'button'; no.className = 'btn line'; no.textContent = 'Decline';
+    const no = document.createElement('button'); no.type = 'button'; no.className = 'btn line'; no.textContent = auto ? 'Remove' : 'Decline';
     no.addEventListener('click', () => declineReq(r));
-    row.append(who, ok, no); list.appendChild(row);
+    if (auto) row.append(who, no);
+    else {
+      const ok = document.createElement('button'); ok.type = 'button'; ok.className = 'btn'; ok.textContent = 'Confirm & open Valve 2';
+      ok.disabled = !canControl() || !!cur;
+      ok.addEventListener('click', () => approveReq(r));
+      row.append(who, ok, no);
+    }
+    list.appendChild(row);
   });
   if (Date.now() > reqMsgUntil) {
     const h = $('reqHint'); h.style.color = '';
-    h.textContent = !queue.length ? '' : cur ? 'Finish the current truck before confirming the next one.' : 'Confirm opens Valve 2. Valve 1 and the pump start only when that truck\u2019s RFID card is scanned.';
+    h.textContent = !queue.length ? '' : auto ? 'No Confirm needed. The station opens Valve 2 for the next truck by itself. Remove takes a request out of the queue.' : cur ? 'Finish the current truck before confirming the next one.' : 'Confirm opens Valve 2. Valve 1 and the pump start only when that truck\u2019s RFID card is scanned.';
   }
 }
 async function approveReq(r) {
@@ -1477,11 +1498,11 @@ function myReq() {
   return { r: best, sid: bestSid };
 }
 function ffStage(r, st, sid) {
-  const mine = st.truck === r.truckName, S = r.status;
+  const mine = st.truck === r.truckName, S = r.status, auto = !!(((data.stations[sid] || {}).info || {}).auto);
   if (S === 'pending') {
     const q = queueOf(sid), pos = Math.max(0, q.findIndex((x) => x.id === r.id)), ahead = pos + (currentOf(sid) ? 1 : 0);
     const where = ahead === 0 ? 'You are next.' : 'You are in the queue: ' + ahead + (ahead === 1 ? ' truck is' : ' trucks are') + ' ahead of you.';
-    return { i: 0, text: where + ' Waiting for the station operator to confirm\u2026' + (r.note ? ' (' + r.note + ')' : ''), cancel: true };
+    return { i: 0, text: where + (auto ? ' The station starts automatically\u2026' : ' Waiting for the station operator to confirm\u2026') + (r.note ? ' (' + r.note + ')' : ''), cancel: true };
   }
   if (S === 'declined') return { i: 0, end: 'bad', text: 'The operator declined this request. Pick another station or try again.' };
   if (S === 'cancelled') return { i: 0, end: 'bad', text: r.note ? 'Cancelled: ' + r.note + '.' : 'This request was cancelled.' };
@@ -1493,8 +1514,8 @@ function ffStage(r, st, sid) {
   if (mine && ['starting', 'filling', 'draining'].includes(st.state)) return { i: 3, text: (st.message || 'Filling your tank') + '\u2026', progress: true };
   if (mine && st.state === 'done') return { i: 4, end: 'good', text: st.message || 'Done.' };
   if (mine && st.state === 'error') return { i: 3, end: 'bad', text: st.message || 'Error at the station.' };
-  if (['starting', 'filling'].includes(st.state)) return { i: 1, text: 'The operator confirmed. Valve 2 is opening\u2026', cancel: true };
-  return { i: 1, text: 'The operator confirmed. Waiting for the station\u2026', cancel: true };
+  if (['starting', 'filling'].includes(st.state)) return { i: 1, text: (auto ? 'Starting automatically. ' : 'The operator confirmed. ') + 'Valve 2 is opening\u2026', cancel: true };
+  return { i: 1, text: (auto ? 'Starting automatically. ' : 'The operator confirmed. ') + 'Waiting for the station\u2026', cancel: true };
 }
 function renderFf() {
   /* truck choice */
@@ -1542,6 +1563,9 @@ function renderFf() {
   rp.hidden = false;
   const stt = (data.stations[sid] || {}).status || {};
   const g = ffStage(r, stt, sid);
+  const autoSt = !!(((data.stations[sid] || {}).info || {}).auto), stepLi = $('ffSteps').children;
+  stepLi[0].textContent = autoSt ? 'Request sent to the station' : 'Request sent to the station operator';
+  stepLi[1].textContent = autoSt ? 'Station starts automatically: Valve 2 opens' : 'Operator confirmed: Valve 2 opens';
   $('ffReqTitle').textContent = stName(sid) + ' \u00B7 ' + (r.truckName || r.truck);
   $('ffReqAge').textContent = ago(r.t);
   [...$('ffSteps').children].forEach((li, n) => {
