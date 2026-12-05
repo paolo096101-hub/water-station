@@ -386,6 +386,7 @@ a, .linkbtn { color: var(--water); cursor: pointer; background: none; border: 0;
             <button class="btn danger" id="stopBtn" type="button">Stop now</button>
             <button class="btn line" id="drainBtn" type="button">Drain cup</button>
           </div>
+          <p class="hint" id="v2note" hidden>Valve 2 opens only when a firefighter chooses this station and sends a request. Valve 1 and the pump start only when the registered RFID card is scanned.</p>
           <p id="notice" role="status"></p>
         </div>
 
@@ -630,10 +631,10 @@ function makeDemo(opts) {
   };
   const log = {};
   let seq = 0;
-  const mkStation = (name, location, rssi, auto) => ({ auto: !!auto, info: { name, location, auto: !!auto }, requests: {}, status: { state: 'ready', message: 'Scan truck card', truck: '', givenL: 0, targetL: 0, cupL: 1.0, rssi, lastScan: '', lastSeen: Date.now() }, job: null, request: null });
-  const defs = opts.stations || { S1: ['Water Station 1', 'Main gate', -57, true], S2: ['Water Station 2 (operator confirms)', 'East depot', -71, false] };
+  const mkStation = (name, location, rssi, auto, reqOnly) => ({ auto: !!auto, reqOnly: !!reqOnly, info: { name, location, auto: !!auto, requestOnly: !!reqOnly, rfidOnly: true }, requests: {}, status: { state: 'ready', message: 'Scan truck card', truck: '', givenL: 0, targetL: 0, cupL: 1.0, rssi, lastScan: '', lastSeen: Date.now() }, job: null, request: null });
+  const defs = opts.stations || { S1: ['Water Station 1', 'Main gate', -57, true, true], S2: ['Water Station 2 (operator confirms)', 'East depot', -71, false, true] };
   const stns = {};
-  Object.keys(defs).forEach((k) => { stns[k] = mkStation(defs[k][0], defs[k][1], defs[k][2], defs[k][3]); });
+  Object.keys(defs).forEach((k) => { stns[k] = mkStation(defs[k][0], defs[k][1], defs[k][2], defs[k][3], defs[k][4]); });
   const stationAudit = (action, c, detail, ok) => dAudit({ uid: c.uid || '', name: c.by || '', role: 'station', action, detail, ok });
   function addLog(sid, truck, givenL, result, msg, job) {
     log['L' + String(++seq).padStart(4, '0')] = { t: Date.now(), station: sid, truck, givenL, result, source: 'remote', msg, firefighter: (job && job.ff) || '', operator: (job && job.op) || '', reqT: (job && job.rt) || 0 };
@@ -695,6 +696,8 @@ function makeDemo(opts) {
         stationAudit(what, c, o.job ? 'Stop accepted' : 'Stop ignored, nothing running', true);
         o.job = null; status.state = 'ready'; status.message = 'Stopped'; return;
       }
+      if (c.action === 'refill') { status.message = 'Pump only starts with an RFID card scan'; stationAudit(what, c, 'Rejected: Valve 1 + pump only start with a registered RFID card', false); return; }
+      if (o.reqOnly && !(c.action === 'confirm' && c.rid)) { status.message = 'Valve 2 only opens for a firefighter request'; stationAudit(what, c, 'Rejected: Valve 2 only works for a firefighter request', false); return; }
       if (opts.anyPin ? !c.pin : c.pin !== DEMO_PIN) { status.message = 'Website command: wrong PIN'; stationAudit(what, c, 'Rejected: wrong PIN', false); return; }
       if (o.job) { stationAudit(what, c, 'Rejected: station is busy', false); return; }
       if (c.action === 'drain') { o.job = { phase: 'draining', t0: Date.now(), key: null }; status.state = 'draining'; status.message = 'Draining the cup'; status.truck = ''; stationAudit(what, c, 'Drain accepted', true); return; }
@@ -750,7 +753,7 @@ function makeDemo(opts) {
 const SAMPLE_STATION = true, SAMPLE_SID = 'SAMPLE';
 function withSample(real) {
   if (!SAMPLE_STATION) return real;
-  const sim = makeDemo({ quiet: true, anyPin: true, trucks: {}, stations: { [SAMPLE_SID]: ['Sample Station', 'Practice bay (simulated)', -60, true] } });
+  const sim = makeDemo({ quiet: true, anyPin: true, trucks: {}, stations: { [SAMPLE_SID]: ['Sample Station', 'Practice bay (simulated)', -60, true, true] } });
   const mine = (sid) => sid === SAMPLE_SID;
   return Object.assign({}, real, {
     async readAll() {
@@ -911,6 +914,12 @@ function renderStation() {
   $('stopBtn').disabled = !online;
   $('drainBtn').disabled = !canControl();
   $('confirmBtn').disabled = !canControl();
+  const reqOnly = !!(data.station.info || {}).requestOnly;      /* Valve 2 opens only for a firefighter's request */
+  $('confirmBtn').hidden = reqOnly; $('drainBtn').hidden = reqOnly;
+  $('pin').closest('.pinrow').hidden = reqOnly;
+  const rfidOnly = !!(data.station.info || {}).rfidOnly;         /* Valve 1 + pump start only with a registered RFID card */
+  document.querySelectorAll('.btn.refill').forEach((b) => { b.hidden = reqOnly || rfidOnly; });
+  $('v2note').hidden = !reqOnly;
   $('stnDot').className = 'dot ' + (online ? 'good' : 'bad');
   $('stnTxt').textContent = ((data.station.info || {}).name || selSid || 'Station') + (online ? ' online' : ' offline');
 }
