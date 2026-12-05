@@ -474,7 +474,10 @@ function makeFirebase(baseUrl, getToken) {
       method, headers: body === undefined ? {} : { 'Content-Type': 'application/json' },
       body: body === undefined ? undefined : JSON.stringify(body), cache: 'no-store'
     });
-    if (!r.ok) throw new Error('HTTP ' + r.status);
+    if (!r.ok) {
+      let d = ''; try { d = String((await r.json()).error || ''); } catch (x) {}
+      const er = new Error('HTTP ' + r.status + (d ? ' (' + d + ')' : '')); er.status = r.status; er.detail = d; throw er;
+    }
     return r.json();
   }
   return {
@@ -1614,6 +1617,20 @@ function renderFf() {
   $('ffScan').hidden = !((cfg && cfg.demo || (data.stations[sid] || {}).sample) && stt.state === 'armed' && !g.end);
 }
 $('ffTruck').addEventListener('change', () => { store.set('ws.fftruck', $('ffTruck').value); renderFf(); });
+/* Turns a refused database write (HTTP 401/403) into a message that says what to fix. */
+async function explainWriteError(e, what) {
+  const base = 'Could not ' + what + ': ';
+  if (!e || (e.status !== 401 && e.status !== 403)) return base + ((e && e.message) || 'unknown error');
+  try {
+    const p = await backend.getUser(me.uid);
+    if (!p) return base + 'your account has no profile in the database (users/' + me.uid + '). Ask the admin to create it.';
+    if (p.status !== 'active') return base + 'your account is "' + p.status + '", not "active". Ask the admin to approve it in Users.';
+    if (p.role !== 'firefighter' && p.role !== 'operator' && p.role !== 'admin') return base + 'your account role "' + p.role + '" is not allowed to do this.';
+  } catch (x) {
+    return base + 'your sign-in was refused (HTTP 401). Sign out and sign in again.';
+  }
+  return base + 'the database rules refused it (HTTP ' + e.status + '). Your account is fine, so the Firebase rules are out of date: open Firebase console > Realtime Database > Rules, paste the whole database.rules.json from the package, press Publish, then reload this page.';
+}
 function ffNote(t, kind) { const n = $('ffNote'); n.textContent = t || ''; n.style.color = kind === 'err' ? 'var(--bad)' : kind === 'ok' ? 'var(--good)' : ''; }
 $('ffRequest').addEventListener('click', async () => {
   const key = $('ffTruck').value, tk = data.trucks[key], sid = ffSid;
@@ -1627,13 +1644,13 @@ $('ffRequest').addEventListener('click', async () => {
     dismissedReq = null;
     audit('ff_request', 'Requested a refill for ' + (tk.name || key) + ' at ' + stName(sid));
     fastUntil = Date.now() + 8000; refresh();
-  } catch (e) { ffNote('Could not send the request: ' + e.message, 'err'); $('ffRequest').disabled = false; }
+  } catch (e) { ffNote(await explainWriteError(e, 'send the request'), 'err'); $('ffRequest').disabled = false; }
 });
 $('ffCancel').addEventListener('click', async () => {
   const { r, sid } = myReq(); if (!r || !reqActive(r)) return;
   if (!window.confirm('Cancel your refill request?')) return;
   try { await backend.patchRequest(sid, r.id, { status: 'cancelled', note: 'Cancelled by the firefighter' }); audit('ff_cancel', 'Cancelled the request at ' + stName(sid)); refresh(); }
-  catch (e) { ffNote('Could not cancel: ' + e.message, 'err'); }
+  catch (e) { ffNote(await explainWriteError(e, 'cancel the request'), 'err'); }
 });
 $('ffNew').addEventListener('click', () => { const { r } = myReq(); dismissedReq = r ? r.id : null; ffNote(''); renderFf(); });
 $('ffScan').addEventListener('click', async () => { const { r, sid } = myReq(); if (r && backend.demoScan) { await backend.demoScan(sid, r.truck); fastUntil = Date.now() + 6000; refresh(); } });
