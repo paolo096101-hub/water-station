@@ -1425,22 +1425,38 @@ function renderReq() {
     : cancelledOpen ? 'A firefighter cancelled, but the station is still waiting for a card scan. Press \u201CStop now\u201D to close Valve 2.'
     : auto ? 'Automatic mode: the station starts the next truck by itself.' : 'No truck is being served. Confirm the first request below.';
   $('reqActs').hidden = !queue.length || auto;
-  const list = $('reqList'); list.textContent = '';
-  queue.forEach((r, i) => {
-    const row = document.createElement('div'); row.className = 'reqrow';
-    const who = document.createElement('div'); who.className = 'who';
-    who.textContent = '#' + (i + 1) + ' ' + (r.name || 'Firefighter') + ' \u00B7 ' + (r.truckName || r.truck) + ' \u00B7 waiting ' + fmtDur(Date.now() - (r.t || Date.now()));
-    if (r.note) { const n = document.createElement('div'); n.className = 'hint'; n.style.color = 'var(--bad)'; n.textContent = r.note; who.appendChild(n); }
-    const no = document.createElement('button'); no.type = 'button'; no.className = 'btn line'; no.textContent = auto ? 'Remove' : 'Decline';
-    no.addEventListener('click', () => declineReq(r));
-    if (auto) row.append(who, no);
-    else {
-      const ok = document.createElement('button'); ok.type = 'button'; ok.className = 'btn'; ok.textContent = 'Confirm & open Valve 2';
-      ok.disabled = !canControl() || !!cur;
-      ok.addEventListener('click', () => approveReq(r));
-      row.append(who, ok, no);
+  const list = $('reqList');
+  const ctl = canControl();
+  const sig = [auto, cur ? cur.id : '', ctl, queue.map((r) => r.id + '|' + (r.note || '')).join(',')].join('#');
+  if (list.dataset.sig !== sig) {
+    list.dataset.sig = sig; list.textContent = '';
+    if (cur) {                                           /* the truck being served can always be cancelled (e.g. the station went offline) */
+      const row = document.createElement('div'); row.className = 'reqrow';
+      const who = document.createElement('div'); who.className = 'who'; who.textContent = 'Now serving: ' + (cur.name || 'Firefighter') + ' \u00B7 ' + (cur.truckName || cur.truck);
+      const cb = document.createElement('button'); cb.type = 'button'; cb.className = 'btn line'; cb.textContent = 'Cancel this request';
+      cb.addEventListener('click', () => cancelCurrent(cur));
+      row.append(who, cb); list.appendChild(row);
     }
-    list.appendChild(row);
+    queue.forEach((r, i) => {
+      const row = document.createElement('div'); row.className = 'reqrow'; row.dataset.id = r.id;
+      const who = document.createElement('div'); who.className = 'who';
+      const wt = document.createElement('span'); wt.className = 'wt'; who.appendChild(wt);
+      if (r.note) { const n = document.createElement('div'); n.className = 'hint'; n.style.color = 'var(--bad)'; n.textContent = r.note; who.appendChild(n); }
+      const no = document.createElement('button'); no.type = 'button'; no.className = 'btn line'; no.textContent = auto ? 'Remove' : 'Decline';
+      no.addEventListener('click', () => declineReq(r));
+      if (auto) row.append(who, no);
+      else {
+        const ok = document.createElement('button'); ok.type = 'button'; ok.className = 'btn'; ok.textContent = 'Confirm & open Valve 2';
+        ok.disabled = !ctl || !!cur;
+        ok.addEventListener('click', () => approveReq(r));
+        row.append(who, ok, no);
+      }
+      list.appendChild(row);
+    });
+  }
+  queue.forEach((r, i) => {                               /* live text only, the buttons are not touched */
+    const row = list.querySelector('.reqrow[data-id="' + r.id + '"] .wt');
+    if (row) row.textContent = '#' + (i + 1) + ' ' + (r.name || 'Firefighter') + ' \u00B7 ' + (r.truckName || r.truck) + ' \u00B7 waiting ' + fmtDur(Date.now() - (r.t || Date.now()));
   });
   if (Date.now() > reqMsgUntil) {
     const h = $('reqHint'); h.style.color = '';
@@ -1461,6 +1477,11 @@ async function approveReq(r) {
     audit('req_approve', 'Confirmed ' + r.name + ' (' + (r.truckName || r.truck) + ') at ' + stName(selSid));
     reqMsg('Confirmed. Valve 2 is opening.', 'ok'); fastUntil = Date.now() + 8000; refresh();
   } catch (e) { reqMsg('Confirm was sent to the station, but the request could not be updated: ' + e.message, 'err'); }
+}
+async function cancelCurrent(r) {
+  if (!window.confirm('Cancel the request of ' + (r.name || 'this firefighter') + '? If Valve 2 is open, also press Stop now.')) return;
+  try { await backend.patchRequest(selSid, r.id, { status: 'cancelled', note: 'Cancelled by the operator' }); audit('req_decline', 'Cancelled the request of ' + r.name + ' (' + (r.truckName || r.truck) + ') at ' + stName(selSid)); refresh(); }
+  catch (e) { reqMsg('Could not cancel: ' + e.message, 'err'); }
 }
 async function declineReq(r) {
   if (!window.confirm('Decline the request from ' + (r.name || 'this firefighter') + '?')) return;
@@ -1535,23 +1556,28 @@ function renderFf() {
   const active = reqActive(r);
 
   /* station list */
-  const list = $('ffStations'); list.textContent = '';
+  const list = $('ffStations');
   const keys = stationKeys(data.stations);
   $('ffNoSt').hidden = keys.length > 0;
   if (!ffSid || !data.stations[ffSid]) ffSid = null;
-  keys.forEach((k) => {
-    const info = data.stations[k].info || {}, on = !!stOnline[k], q = activeOf(k).length, full = q >= MAX_QUEUE;
-    const b = document.createElement('button'); b.type = 'button'; b.className = 'stbtn' + (ffSid === k ? ' on' : '');
-    b.disabled = !on || full || active;
-    const nm = document.createElement('span'); nm.className = 'nm'; nm.textContent = (info.name || k) + (data.stations[k].sample ? ' \u00B7 SAMPLE' : '');
-    const loc = document.createElement('span'); loc.className = 'loc'; loc.textContent = info.location || '';
-    const st = document.createElement('span'); st.className = 'st';
-    const dot = document.createElement('i'); dot.className = 'dot ' + (!on ? 'bad' : q ? 'warn' : 'good');
-    st.append(dot, document.createTextNode(!on ? 'Offline' : full ? 'Queue full' : q ? 'Queue: ' + q + (q === 1 ? ' truck' : ' trucks') + ' ahead' : 'Available now'));
-    b.append(nm, loc, st);
-    b.addEventListener('click', () => { ffSid = k; store.set('ws.ffsid', k); renderFf(); });
-    list.appendChild(b);
-  });
+  if (!ffSid) { const free = keys.filter((k) => stOnline[k] && activeOf(k).length < MAX_QUEUE); if (free.length === 1) ffSid = free[0]; }   /* only one choice: preselect it */
+  const sig2 = [ffSid, active, keys.map((k) => k + ':' + (stOnline[k] ? 1 : 0) + ':' + activeOf(k).length + ':' + ((data.stations[k].info || {}).name || '') + ':' + (((data.stations[k].info || {}).auto) ? 'a' : 'm')).join('|')].join('#');
+  if (list.dataset.sig !== sig2) {
+    list.dataset.sig = sig2; list.textContent = '';
+    keys.forEach((k) => {
+      const info = data.stations[k].info || {}, on = !!stOnline[k], q = activeOf(k).length, full = q >= MAX_QUEUE;
+      const b = document.createElement('button'); b.type = 'button'; b.className = 'stbtn' + (ffSid === k ? ' on' : '');
+      b.disabled = !on || full || active;
+      const nm = document.createElement('span'); nm.className = 'nm'; nm.textContent = (info.name || k) + (data.stations[k].sample ? ' \u00B7 SAMPLE' : '');
+      const loc = document.createElement('span'); loc.className = 'loc'; loc.textContent = info.location || '';
+      const st = document.createElement('span'); st.className = 'st';
+      const dot = document.createElement('i'); dot.className = 'dot ' + (!on ? 'bad' : q ? 'warn' : 'good');
+      st.append(dot, document.createTextNode(!on ? 'Offline' : full ? 'Queue full' : q ? 'Queue: ' + q + (q === 1 ? ' truck' : ' trucks') + ' ahead' : 'Available now'));
+      b.append(nm, loc, st);
+      b.addEventListener('click', () => { ffSid = k; store.set('ws.ffsid', k); renderFf(); });
+      list.appendChild(b);
+    });
+  }
   const canAsk = !!ffSid && !!stOnline[ffSid] && !active && !!tsel.value && activeOf(ffSid).length < MAX_QUEUE;
   $('ffRequest').disabled = !canAsk;
   $('ffRequest').textContent = ffSid ? 'Join the queue at ' + stName(ffSid) : 'Request refill';
