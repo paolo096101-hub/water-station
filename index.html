@@ -3,6 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light">
 <title>AquaDock</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -27,20 +28,8 @@
   --font: "IBM Plex Sans", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
   --mono: "IBM Plex Mono", ui-monospace, "SF Mono", Menlo, Consolas, monospace;
 }
-@media (prefers-color-scheme: dark) {
-  :root:not([data-theme="light"]) {
-    --bg: #0b1820; --surface: #12232e; --surface-2: #0f1e28; --line: #243947;
-    --fg: #e4eef3; --muted: #8ba3b1; --water: #2aa1d8; --water-2: #7fd0f1;
-    --tank-line: #5c7788; --good: #3ec58b; --warn: #e0a23a; --bad: #ef6b5b;
-    --btn: #e4eef3; --btn-fg: #0b1820; color-scheme: dark;
-  }
-}
-:root[data-theme="dark"] {
-  --bg: #0b1820; --surface: #12232e; --surface-2: #0f1e28; --line: #243947;
-  --fg: #e4eef3; --muted: #8ba3b1; --water: #2aa1d8; --water-2: #7fd0f1;
-  --tank-line: #5c7788; --good: #3ec58b; --warn: #e0a23a; --bad: #ef6b5b;
-  --btn: #e4eef3; --btn-fg: #0b1820; color-scheme: dark;
-}
+/* Light mode only: the site always uses the light colors, even when the phone or computer is set to dark mode. */
+:root { color-scheme: light; }
 
 * { box-sizing: border-box; }
 [hidden] { display: none !important; }
@@ -216,6 +205,13 @@ a, .linkbtn { color: var(--water); cursor: pointer; background: none; border: 0;
 #auditList .res.ok { color: var(--good); } #auditList .res.bad { color: var(--bad); background: color-mix(in srgb, var(--bad) 12%, transparent); }
 .kind { font-size: 10.5px; font-weight: 600; letter-spacing: .07em; text-transform: uppercase; padding: 1px 7px; border-radius: 6px; background: var(--surface-2); border: 1px solid var(--line); color: var(--muted); }
 .kind.k-access { color: var(--water); } .kind.k-cmd { color: var(--good); } .kind.k-station { color: var(--warn); } .kind.k-admin { color: #8a63d2; } .kind.k-fail { color: var(--bad); }
+#aPager { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; margin-top: 12px; font-size: 13px; color: var(--muted); }
+#aPager .pg { display: flex; gap: 4px; flex-wrap: wrap; align-items: center; }
+#aPager button { background: var(--surface); border: 1px solid var(--line); border-radius: 8px; min-width: 34px; padding: 5px 10px; cursor: pointer; font-size: 13px; color: var(--fg); }
+#aPager button:hover:not(:disabled) { border-color: var(--tank-line); }
+#aPager button.on { background: var(--btn); color: var(--btn-fg); border-color: var(--btn); }
+#aPager button:disabled { opacity: .4; cursor: not-allowed; }
+#aPager select { background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 4px 8px; font: inherit; color: var(--fg); }
 @media (max-width: 640px) { #auditList li.row { grid-template-columns: 4px minmax(0,1fr); } #auditList .side { grid-column: 2; flex-direction: row; justify-content: space-between; align-items: center; padding: 0 0 10px; } }
 #userList li { display: grid; grid-template-columns: minmax(0,1fr) auto; gap: 6px 14px; padding: 12px 0; border-top: 1px solid var(--line); align-items: center; font-size: 13.5px; }
 #userList .sub { color: var(--muted); font-size: 12.5px; }
@@ -447,6 +443,7 @@ a, .linkbtn { color: var(--water); cursor: pointer; background: none; border: 0;
       </div>
       <ul id="auditList"></ul>
       <p class="empty" id="noAudit" hidden>Nothing recorded yet.</p>
+      <div id="aPager" hidden></div>
     </div>
     <div id="usersView" hidden>
       <ul id="userList"></ul>
@@ -1123,17 +1120,45 @@ function renderAuditChrome(rows) {
   const chips = $('aChips'); chips.textContent = '';
   [['all', 'All'], ['access', 'Accounts'], ['cmd', 'Commands'], ['station', 'Station'], ['admin', 'Admin'], ['fail', 'Rejected']].forEach(([v, l]) => {
     const c = document.createElement('button'); c.type = 'button'; c.className = 'achip' + ($('aFilter').value === v ? ' on' : ''); c.textContent = l;
-    c.addEventListener('click', () => { $('aFilter').value = v; renderAudit(); });
+    c.addEventListener('click', () => { $('aFilter').value = v; renderAudit(true); });
     chips.appendChild(c);
   });
 }
-function renderAudit() {
+let auditPage = 0, auditPerPage = 10;
+function renderAuditPager(total) {
+  const pager = $('aPager'); pager.textContent = '';
+  const pages = Math.max(1, Math.ceil(total / auditPerPage));
+  pager.hidden = total <= 0;
+  if (total <= 0) return;
+  const info = document.createElement('span');
+  info.textContent = 'Showing ' + (auditPage * auditPerPage + 1) + ' to ' + Math.min(total, (auditPage + 1) * auditPerPage) + ' of ' + total;
+  const pg = document.createElement('div'); pg.className = 'pg';
+  const go = (n) => { auditPage = Math.min(pages - 1, Math.max(0, n)); renderAudit(); $('auditList').scrollIntoView({ block: 'nearest' }); };
+  const mk = (label, n, dis, on) => { const b = document.createElement('button'); b.type = 'button'; b.textContent = label; b.disabled = !!dis; if (on) { b.className = 'on'; b.setAttribute('aria-current', 'page'); } b.addEventListener('click', () => go(n)); pg.appendChild(b); };
+  mk('Prev', auditPage - 1, auditPage === 0);
+  const nums = new Set([0, pages - 1, auditPage - 1, auditPage, auditPage + 1]);
+  let last = -1;
+  [...nums].filter((n) => n >= 0 && n < pages).sort((a, b) => a - b).forEach((n) => {
+    if (last >= 0 && n - last > 1) { const d = document.createElement('span'); d.textContent = '\u2026'; pg.appendChild(d); }
+    mk(String(n + 1), n, false, n === auditPage); last = n;
+  });
+  mk('Next', auditPage + 1, auditPage >= pages - 1);
+  const sel = document.createElement('select'); sel.setAttribute('aria-label', 'Rows per page');
+  [10, 25, 50].forEach((n) => { const o = document.createElement('option'); o.value = n; o.textContent = n + ' per page'; sel.appendChild(o); });
+  sel.value = auditPerPage; sel.addEventListener('change', () => { auditPerPage = Number(sel.value); auditPage = 0; renderAudit(); });
+  pager.append(info, pg, sel);
+}
+function renderAudit(resetPage) {
+  if (resetPage === true) auditPage = 0;
   const ul = $('auditList'); ul.textContent = '';
   const rows = filteredAudit();
+  const maxPage = Math.max(0, Math.ceil(rows.length / auditPerPage) - 1);
+  if (auditPage > maxPage) auditPage = maxPage;
   $('noAudit').hidden = rows.length > 0;
   renderAuditChrome(rows);
+  renderAuditPager(rows.length);
   let lastDay = '';
-  rows.forEach((e) => {
+  rows.slice(auditPage * auditPerPage, (auditPage + 1) * auditPerPage).forEach((e) => {
     const dl = e.t ? dayLabel(e.t) : 'Unknown date';
     if (dl !== lastDay) { lastDay = dl; const h = document.createElement('li'); h.className = 'day'; h.textContent = dl; ul.appendChild(h); }
     const k = auditKind(e);
@@ -1208,8 +1233,8 @@ function setAdminTab(t) {
 }
 $('tabAudit').addEventListener('click', () => setAdminTab('audit'));
 $('tabUsers').addEventListener('click', () => setAdminTab('users'));
-$('aFilter').addEventListener('change', renderAudit);
-$('aSearch').addEventListener('input', renderAudit);
+$('aFilter').addEventListener('change', () => renderAudit(true));
+$('aSearch').addEventListener('input', () => renderAudit(true));
 $('aExport').addEventListener('click', () => {
   const q = (v) => '"' + String(v == null ? '' : v).replace(/"/g, '""') + '"';
   const lines = [['time', 'who', 'role', 'action', 'detail', 'result'].join(',')].concat(filteredAudit().map((e) => [q(e.t ? new Date(e.t).toISOString() : ''), q(e.name), q(e.role), q(ACTION_LABEL[e.action] || e.action), q(e.detail), q(e.ok === false ? 'rejected' : 'ok')].join(',')));
