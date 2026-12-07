@@ -346,9 +346,9 @@ a, .linkbtn { color: var(--water); cursor: pointer; background: none; border: 0;
       <div class="head"><h2 id="ffReqTitle">My request</h2><span class="hint mono" id="ffReqAge"></span></div>
       <ol class="steps" id="ffSteps">
         <li>Request sent to the station operator</li>
-        <li>Operator confirmed: Valve 2 opens, then closes after 2 L</li>
+        <li>Operator confirmed: Valve 2 opens and stays open</li>
         <li>Truck arrives: scan your RFID card</li>
-        <li>Valve 1 and the pump fill your tank</li>
+        <li>Valve 1 and the pump fill your tank (up to 3 L, or until the float says FULL)</li>
         <li>Done</li>
       </ol>
       <p class="ffbig" id="ffMsg"></p>
@@ -668,7 +668,7 @@ function makeDemo(opts) {
     if (!job) { if (o.auto) autoNext(o); return; }
     const now = Date.now();
     if (job.phase === 'release') {                       /* Confirm: Valve 2 opens */
-      if (now - job.t0 > 1500) { job.phase = 'armed'; job.t0 = now; status.state = 'armed'; status.message = 'Valve 2 closed. Scan the truck card'; status.truck = ''; }
+      if (now - job.t0 > 1500) { job.phase = 'armed'; job.t0 = now; status.state = 'armed'; status.message = 'Valve 2 is open. Scan the truck card'; status.truck = ''; }
     } else if (job.phase === 'armed') {
       if (now - job.t0 > 600000) { finishReq(o, 'expired', 'Truck did not scan in time'); ready(o); }
     } else if (job.phase === 'filling') {
@@ -1434,7 +1434,7 @@ function renderReq() {
   if (fresh.length) notifyOperator(fresh[fresh.length - 1], fresh.length);
   $('reqAge').textContent = queue.length ? queue.length + ' waiting' : '';
   $('reqText').textContent = cur
-    ? 'Serving ' + (cur.name || 'a firefighter') + ' (' + (cur.truckName || cur.truck) + '). ' + (st.state === 'armed' ? 'Valve 2 finished and closed. Waiting for the RFID scan.' : (st.message || ''))
+    ? 'Serving ' + (cur.name || 'a firefighter') + ' (' + (cur.truckName || cur.truck) + '). ' + (st.state === 'armed' ? 'Valve 2 is open. Waiting for the RFID scan.' : (st.message || ''))
     : cancelledOpen ? 'A firefighter cancelled, but the station is still waiting for a card scan. Press \u201CStop now\u201D to close Valve 2.'
     : auto ? 'Automatic mode: the station starts the next truck by itself.' : 'No truck is being served. Confirm the first request below.';
   $('reqActs').hidden = !queue.length || auto;
@@ -1559,10 +1559,10 @@ function ffStage(r, st, sid) {
   if (S === 'declined') return { i: 0, end: 'bad', text: 'The operator declined this request. Pick another station or try again.' };
   if (S === 'cancelled') return { i: 0, end: 'bad', text: r.note ? 'Cancelled: ' + r.note + '.' : 'This request was cancelled.' };
   if (S === 'expired') return { i: 2, end: 'bad', text: 'Time ran out before the RFID card was scanned. Send a new request.' };
-  if (S === 'failed') return { i: 3, end: 'bad', text: 'The refill stopped: ' + (r.note || 'error') + '. ' + fmtL(r.givenL) + ' delivered.' };
+  if (S === 'failed') return { i: /^Valve 2/.test(r.note || '') ? 1 : 3, end: 'bad', text: 'The refill stopped: ' + (r.note || 'error') + '. ' + fmtL(r.givenL) + ' delivered.' };
   if (S === 'completed') return { i: 4, end: 'good', text: 'Done. ' + fmtL(r.givenL) + ' delivered' + (r.note ? ' (' + r.note + ')' : '') + '.' };
   /* approved: the station's own state tells how far it is */
-  if (st.state === 'armed') return { i: 2, text: 'Valve 2 delivered its water and closed by itself. Scan your RFID card now to start Valve 1 and the pump.', tone: 'good', cancel: true };
+  if (st.state === 'armed') return { i: 2, text: 'Valve 2 is open. Scan your RFID card now to start Valve 1 and the pump. It stops at 3 L or when your tank is full.', tone: 'good', cancel: true };
   if (mine && ['starting', 'filling', 'draining'].includes(st.state)) return { i: 3, text: (st.message || 'Filling your tank') + '\u2026', progress: true };
   if (mine && st.state === 'done') return { i: 4, end: 'good', text: st.message || 'Done.' };
   if (mine && st.state === 'error') return { i: 3, end: 'bad', text: st.message || 'Error at the station.' };
@@ -1622,7 +1622,7 @@ function renderFf() {
   const g = ffStage(r, stt, sid);
   const autoSt = !!(((data.stations[sid] || {}).info || {}).auto), stepLi = $('ffSteps').children;
   stepLi[0].textContent = autoSt ? 'Request sent to the station' : 'Request sent to the station operator';
-  stepLi[1].textContent = autoSt ? 'Station starts automatically: Valve 2 opens, then closes after 2 L' : 'Operator confirmed: Valve 2 opens, then closes after 2 L';
+  stepLi[1].textContent = autoSt ? 'Station starts automatically: Valve 2 opens and stays open' : 'Operator confirmed: Valve 2 opens and stays open';
   $('ffReqTitle').textContent = stName(sid) + ' \u00B7 ' + (r.truckName || r.truck);
   $('ffReqAge').textContent = ago(r.t);
   [...$('ffSteps').children].forEach((li, n) => {
