@@ -11,7 +11,7 @@
 <style>
 /* Layout: header bar, then a trucks column (tanks) beside a station column (status, controls, log). Stacks on phones. */
 :root {
-  --bg: #eaf0f3;
+  --bg: #cfeaf8;
   --surface: #ffffff;
   --surface-2: #f3f7f9;
   --line: #d3dde3;
@@ -31,10 +31,21 @@
 /* Light mode only: the site always uses the light colors, even when the phone or computer is set to dark mode. */
 :root { color-scheme: light; }
 
+/* water background: light blue with slow waves and bubbles, behind everything, never blocks clicks */
+.waterbg { position: fixed; inset: 0; z-index: -1; overflow: hidden; pointer-events: none; }
+.waterbg .wave { position: absolute; left: 0; bottom: 0; width: 200%; height: 38vh; min-height: 220px; background-repeat: repeat-x; background-size: 50% 100%; opacity: .55; animation: waterdrift 22s linear infinite; }
+.waterbg .w1 { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1200 200' preserveAspectRatio='none'%3E%3Cpath d='M0 90 C150 40 300 140 450 90 C600 40 750 140 900 90 C1050 40 1125 70 1200 90 V200 H0 Z' fill='%2389cdea'/%3E%3C/svg%3E"); animation-duration: 26s; opacity: .45; }
+.waterbg .w2 { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1200 200' preserveAspectRatio='none'%3E%3Cpath d='M0 110 C200 60 400 160 600 110 C800 60 1000 160 1200 110 V200 H0 Z' fill='%2362b9e0'/%3E%3C/svg%3E"); animation-duration: 18s; animation-direction: reverse; height: 30vh; opacity: .4; }
+.waterbg .w3 { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1200 200' preserveAspectRatio='none'%3E%3Cpath d='M0 130 C120 100 240 160 360 130 C480 100 600 160 720 130 C840 100 960 160 1080 130 C1140 115 1170 125 1200 130 V200 H0 Z' fill='%2340a3d3'/%3E%3C/svg%3E"); animation-duration: 12s; height: 22vh; opacity: .35; }
+@keyframes waterdrift { from { transform: translateX(0); } to { transform: translateX(-50%); } }
+.waterbg .bub { position: absolute; bottom: -30px; border-radius: 50%; background: rgba(255,255,255,.45); border: 1px solid rgba(255,255,255,.7); animation: bubrise linear infinite; }
+@keyframes bubrise { 0% { transform: translateY(0) translateX(0); opacity: 0; } 12% { opacity: .9; } 100% { transform: translateY(-105vh) translateX(24px); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .waterbg .wave, .waterbg .bub { animation: none; } .waterbg .bub { display: none; } }
+
 * { box-sizing: border-box; }
 [hidden] { display: none !important; }
 body {
-  margin: 0; background: var(--bg); color: var(--fg); font-family: var(--font); font-size: 15px; line-height: 1.45;
+  margin: 0; background: linear-gradient(180deg, #e3f4fc 0%, #cfeaf8 45%, #b4dcf1 100%) fixed; color: var(--fg); font-family: var(--font); font-size: 15px; line-height: 1.45;
   padding-left: max(16px, env(safe-area-inset-left, 0px));
   padding-right: max(16px, env(safe-area-inset-right, 0px));
   padding-block: 16px 40px;
@@ -244,6 +255,7 @@ a, .linkbtn { color: var(--water); cursor: pointer; background: none; border: 0;
 </style>
 </head>
 <body>
+<div class="waterbg" aria-hidden="true"><div class="wave w1"></div><div class="wave w2"></div><div class="wave w3"></div><i class="bub" style="left:6%;width:10px;height:10px;animation-duration:16s;animation-delay:-2s"></i><i class="bub" style="left:14%;width:16px;height:16px;animation-duration:22s;animation-delay:-9s"></i><i class="bub" style="left:23%;width:8px;height:8px;animation-duration:14s;animation-delay:-5s"></i><i class="bub" style="left:33%;width:12px;height:12px;animation-duration:19s;animation-delay:-12s"></i><i class="bub" style="left:46%;width:18px;height:18px;animation-duration:24s;animation-delay:-3s"></i><i class="bub" style="left:57%;width:9px;height:9px;animation-duration:15s;animation-delay:-8s"></i><i class="bub" style="left:66%;width:14px;height:14px;animation-duration:21s;animation-delay:-14s"></i><i class="bub" style="left:77%;width:10px;height:10px;animation-duration:17s;animation-delay:-1s"></i><i class="bub" style="left:86%;width:17px;height:17px;animation-duration:25s;animation-delay:-10s"></i><i class="bub" style="left:94%;width:8px;height:8px;animation-duration:13s;animation-delay:-6s"></i></div>
 <div class="wrap">
 
 <section id="connect" hidden>
