@@ -183,13 +183,40 @@ a, .linkbtn { color: var(--water); cursor: pointer; background: none; border: 0;
 .filters select { background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; color: var(--fg); font: inherit; }
 .filters input { flex: 1 1 160px; }
 #auditList, #userList { list-style: none; margin: 0; padding: 0; }
-#auditList li { display: grid; grid-template-columns: 150px minmax(0,1fr) auto; gap: 2px 14px; padding: 9px 0; border-top: 1px solid var(--line); font-size: 13.5px; align-items: baseline; }
-#auditList li:first-child, #userList li:first-child { border-top: 0; }
-#auditList .when { color: var(--muted); font-size: 12px; }
-#auditList .what b { font-weight: 600; }
-#auditList .det { color: var(--muted); display: block; overflow-wrap: anywhere; }
-#auditList .res.ok { color: var(--good); } #auditList .res.bad { color: var(--bad); }
-@media (max-width: 640px) { #auditList li { grid-template-columns: minmax(0,1fr) auto; } #auditList .when { grid-column: 1 / -1; } }
+#userList li:first-child { border-top: 0; }
+/* audit trail */
+.astats { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 10px; margin: 2px 0 14px; }
+.astat { background: var(--surface-2); border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.astat b { font-family: var(--mono); font-size: 22px; font-weight: 500; letter-spacing: -.02em; line-height: 1.1; }
+.astat span { font-size: 11.5px; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); font-weight: 500; }
+.astat.bad b { color: var(--bad); }
+.achips { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 10px; }
+.achip { background: var(--surface); border: 1px solid var(--line); border-radius: 999px; padding: 4px 12px; font-size: 13px; color: var(--muted); cursor: pointer; }
+.achip:hover { color: var(--fg); border-color: var(--tank-line); }
+.achip.on { background: var(--btn); color: var(--btn-fg); border-color: var(--btn); }
+#auditList { border: 1px solid var(--line); border-radius: 10px; overflow: hidden; background: var(--surface); }
+#auditList li { display: grid; grid-template-columns: 4px minmax(0,1fr) auto; gap: 0 14px; padding: 0 14px 0 0; border-top: 1px solid var(--line); font-size: 13.5px; align-items: stretch; }
+#auditList li:first-child { border-top: 0; }
+#auditList li.day { display: block; padding: 7px 14px; background: var(--surface-2); color: var(--muted); font-size: 11.5px; letter-spacing: .08em; text-transform: uppercase; font-weight: 600; }
+#auditList li.row:hover { background: var(--surface-2); }
+#auditList .bar2 { background: var(--tank-line); }
+#auditList li.k-access .bar2 { background: var(--water); }
+#auditList li.k-cmd .bar2 { background: var(--good); }
+#auditList li.k-station .bar2 { background: var(--warn); }
+#auditList li.k-admin .bar2 { background: #8a63d2; }
+#auditList li.k-fail .bar2 { background: var(--bad); }
+#auditList .what { padding: 10px 0; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+#auditList .title { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; }
+#auditList .title b { font-weight: 600; }
+#auditList .by { color: var(--muted); font-size: 13px; }
+#auditList .det { color: var(--muted); font-size: 13px; overflow-wrap: anywhere; }
+#auditList .side { padding: 10px 0; display: flex; flex-direction: column; align-items: flex-end; gap: 4px; justify-content: center; }
+#auditList .when { color: var(--muted); font-size: 12px; white-space: nowrap; }
+#auditList .res { font-size: 11px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; padding: 2px 9px; border-radius: 999px; border: 1px solid currentColor; }
+#auditList .res.ok { color: var(--good); } #auditList .res.bad { color: var(--bad); background: color-mix(in srgb, var(--bad) 12%, transparent); }
+.kind { font-size: 10.5px; font-weight: 600; letter-spacing: .07em; text-transform: uppercase; padding: 1px 7px; border-radius: 6px; background: var(--surface-2); border: 1px solid var(--line); color: var(--muted); }
+.kind.k-access { color: var(--water); } .kind.k-cmd { color: var(--good); } .kind.k-station { color: var(--warn); } .kind.k-admin { color: #8a63d2; } .kind.k-fail { color: var(--bad); }
+@media (max-width: 640px) { #auditList li.row { grid-template-columns: 4px minmax(0,1fr); } #auditList .side { grid-column: 2; flex-direction: row; justify-content: space-between; align-items: center; padding: 0 0 10px; } }
 #userList li { display: grid; grid-template-columns: minmax(0,1fr) auto; gap: 6px 14px; padding: 12px 0; border-top: 1px solid var(--line); align-items: center; font-size: 13.5px; }
 #userList .sub { color: var(--muted); font-size: 12.5px; }
 #userList .acts { display: flex; gap: 6px; flex-wrap: wrap; }
@@ -346,9 +373,9 @@ a, .linkbtn { color: var(--water); cursor: pointer; background: none; border: 0;
       <div class="head"><h2 id="ffReqTitle">My request</h2><span class="hint mono" id="ffReqAge"></span></div>
       <ol class="steps" id="ffSteps">
         <li>Request sent to the station operator</li>
-        <li>Operator confirmed: Valve 2 opens, then closes after 2 L</li>
+        <li>Operator confirmed: Valve 2 opens and stays open</li>
         <li>Truck arrives: scan your RFID card</li>
-        <li>Valve 1 and the pump fill your tank</li>
+        <li>Valve 1 and the pump fill your tank (up to 3 L, or until the float says FULL)</li>
         <li>Done</li>
       </ol>
       <p class="ffbig" id="ffMsg"></p>
@@ -411,6 +438,8 @@ a, .linkbtn { color: var(--water); cursor: pointer; background: none; border: 0;
       <span class="hint" id="adminHint"></span>
     </div>
     <div id="auditView">
+      <div class="astats" id="aStats"></div>
+      <div class="achips" id="aChips"></div>
       <div class="filters">
         <select id="aFilter" aria-label="Filter"><option value="all">All activity</option><option value="access">Sign-ins and accounts</option><option value="cmd">Dashboard commands</option><option value="station">Station events</option><option value="admin">Admin changes</option><option value="fail">Rejected or failed</option></select>
         <input id="aSearch" type="search" placeholder="Search name or detail" aria-label="Search">
@@ -668,7 +697,7 @@ function makeDemo(opts) {
     if (!job) { if (o.auto) autoNext(o); return; }
     const now = Date.now();
     if (job.phase === 'release') {                       /* Confirm: Valve 2 opens */
-      if (now - job.t0 > 1500) { job.phase = 'armed'; job.t0 = now; status.state = 'armed'; status.message = 'Valve 2 closed. Scan the truck card'; status.truck = ''; }
+      if (now - job.t0 > 1500) { job.phase = 'armed'; job.t0 = now; status.state = 'armed'; status.message = 'Valve 2 is open. Scan the truck card'; status.truck = ''; }
     } else if (job.phase === 'armed') {
       if (now - job.t0 > 600000) { finishReq(o, 'expired', 'Truck did not scan in time'); ready(o); }
     } else if (job.phase === 'filling') {
@@ -1067,22 +1096,64 @@ function filteredAudit() {
   const f = $('aFilter').value, q = $('aSearch').value.trim().toLowerCase();
   return auditRows.filter((e) => (f === 'all' || GROUPS[f](e)) && (!q || ((e.name || '') + ' ' + (e.detail || '') + ' ' + (ACTION_LABEL[e.action] || e.action)).toLowerCase().includes(q)));
 }
+const KIND_LABEL = { access: 'Account', cmd: 'Command', station: 'Station', admin: 'Admin' };
+function auditKind(e) {
+  if (e.ok === false) return 'fail';
+  if (GROUPS.admin(e)) return 'admin';
+  if (GROUPS.access(e)) return 'access';
+  if (GROUPS.station(e)) return 'station';
+  return 'cmd';
+}
+function dayLabel(t) {
+  const d = new Date(t), n = new Date(), y = new Date(n.getTime() - 864e5);
+  const same = (a, b) => a.getFullYear() === b.getFullYear() && a.getMonth() === b.getMonth() && a.getDate() === b.getDate();
+  if (same(d, n)) return 'Today'; if (same(d, y)) return 'Yesterday';
+  return d.toLocaleDateString([], { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' });
+}
+function renderAuditChrome(rows) {
+  const stats = $('aStats'); stats.textContent = '';
+  const today = rows.filter((e) => e.t && dayLabel(e.t) === 'Today').length;
+  const bad = rows.filter((e) => e.ok === false).length;
+  const st = rows.filter((e) => e.role === 'station').length;
+  [['Events shown', rows.length, ''], ['Today', today, ''], ['Station events', st, ''], ['Rejected', bad, bad ? 'bad' : '']].forEach(([l, v, c]) => {
+    const d = document.createElement('div'); d.className = 'astat ' + c;
+    const b = document.createElement('b'); b.textContent = v; const sp = document.createElement('span'); sp.textContent = l;
+    d.append(b, sp); stats.appendChild(d);
+  });
+  const chips = $('aChips'); chips.textContent = '';
+  [['all', 'All'], ['access', 'Accounts'], ['cmd', 'Commands'], ['station', 'Station'], ['admin', 'Admin'], ['fail', 'Rejected']].forEach(([v, l]) => {
+    const c = document.createElement('button'); c.type = 'button'; c.className = 'achip' + ($('aFilter').value === v ? ' on' : ''); c.textContent = l;
+    c.addEventListener('click', () => { $('aFilter').value = v; renderAudit(); });
+    chips.appendChild(c);
+  });
+}
 function renderAudit() {
   const ul = $('auditList'); ul.textContent = '';
   const rows = filteredAudit();
   $('noAudit').hidden = rows.length > 0;
+  renderAuditChrome(rows);
+  let lastDay = '';
   rows.forEach((e) => {
-    const li = document.createElement('li');
-    const when = document.createElement('span'); when.className = 'when mono'; when.textContent = fmtTime(e.t);
-    const what = document.createElement('span'); what.className = 'what';
+    const dl = e.t ? dayLabel(e.t) : 'Unknown date';
+    if (dl !== lastDay) { lastDay = dl; const h = document.createElement('li'); h.className = 'day'; h.textContent = dl; ul.appendChild(h); }
+    const k = auditKind(e);
+    const li = document.createElement('li'); li.className = 'row k-' + k;
+    const bar = document.createElement('span'); bar.className = 'bar2';
+    const what = document.createElement('div'); what.className = 'what';
+    const title = document.createElement('div'); title.className = 'title';
     const b = document.createElement('b'); b.textContent = ACTION_LABEL[e.action] || e.action;
-    what.append(b);
-    const who = e.role === 'station' ? (e.name ? 'requested by ' + e.name : '') : (e.name || 'unknown');
-    if (who) what.append(document.createTextNode(' · ' + who + ' '));
-    if (e.role === 'station') what.append(badge('station', 'station')); else if (e.role === 'admin') what.append(badge('admin', 'admin'));
+    const kd = document.createElement('span'); kd.className = 'kind k-' + (k === 'fail' ? auditKind(Object.assign({}, e, { ok: true })) : k); kd.textContent = KIND_LABEL[auditKind(Object.assign({}, e, { ok: true }))];
+    title.append(b, kd);
+    what.append(title);
+    const who = e.role === 'station' ? (e.name ? 'requested by ' + e.name : '') : (e.name || 'unknown') + (e.role && e.role !== 'station' ? ' · ' + e.role : '');
+    if (who) { const w = document.createElement('span'); w.className = 'by'; w.textContent = who; what.append(w); }
     if (e.detail) { const d = document.createElement('span'); d.className = 'det'; d.textContent = e.detail; what.append(d); }
+    const side = document.createElement('div'); side.className = 'side';
+    const when = document.createElement('span'); when.className = 'when mono'; when.textContent = e.t ? new Date(e.t).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' }) : '';
+    when.title = fmtTime(e.t);
     const res = document.createElement('span'); res.className = 'res ' + (e.ok === false ? 'bad' : 'ok'); res.textContent = e.ok === false ? 'Rejected' : 'OK';
-    li.append(when, what, res); ul.appendChild(li);
+    side.append(when, res);
+    li.append(bar, what, side); ul.appendChild(li);
   });
 }
 function renderUsers() {
@@ -1434,7 +1505,7 @@ function renderReq() {
   if (fresh.length) notifyOperator(fresh[fresh.length - 1], fresh.length);
   $('reqAge').textContent = queue.length ? queue.length + ' waiting' : '';
   $('reqText').textContent = cur
-    ? 'Serving ' + (cur.name || 'a firefighter') + ' (' + (cur.truckName || cur.truck) + '). ' + (st.state === 'armed' ? 'Valve 2 finished and closed. Waiting for the RFID scan.' : (st.message || ''))
+    ? 'Serving ' + (cur.name || 'a firefighter') + ' (' + (cur.truckName || cur.truck) + '). ' + (st.state === 'armed' ? 'Valve 2 is open. Waiting for the RFID scan.' : (st.message || ''))
     : cancelledOpen ? 'A firefighter cancelled, but the station is still waiting for a card scan. Press \u201CStop now\u201D to close Valve 2.'
     : auto ? 'Automatic mode: the station starts the next truck by itself.' : 'No truck is being served. Confirm the first request below.';
   $('reqActs').hidden = !queue.length || auto;
@@ -1559,10 +1630,10 @@ function ffStage(r, st, sid) {
   if (S === 'declined') return { i: 0, end: 'bad', text: 'The operator declined this request. Pick another station or try again.' };
   if (S === 'cancelled') return { i: 0, end: 'bad', text: r.note ? 'Cancelled: ' + r.note + '.' : 'This request was cancelled.' };
   if (S === 'expired') return { i: 2, end: 'bad', text: 'Time ran out before the RFID card was scanned. Send a new request.' };
-  if (S === 'failed') return { i: 3, end: 'bad', text: 'The refill stopped: ' + (r.note || 'error') + '. ' + fmtL(r.givenL) + ' delivered.' };
+  if (S === 'failed') return { i: /^Valve 2/.test(r.note || '') ? 1 : 3, end: 'bad', text: 'The refill stopped: ' + (r.note || 'error') + '. ' + fmtL(r.givenL) + ' delivered.' };
   if (S === 'completed') return { i: 4, end: 'good', text: 'Done. ' + fmtL(r.givenL) + ' delivered' + (r.note ? ' (' + r.note + ')' : '') + '.' };
   /* approved: the station's own state tells how far it is */
-  if (st.state === 'armed') return { i: 2, text: 'Valve 2 delivered its water and closed by itself. Scan your RFID card now to start Valve 1 and the pump.', tone: 'good', cancel: true };
+  if (st.state === 'armed') return { i: 2, text: 'Valve 2 is open. Scan your RFID card now to start Valve 1 and the pump. It stops at 3 L or when your tank is full.', tone: 'good', cancel: true };
   if (mine && ['starting', 'filling', 'draining'].includes(st.state)) return { i: 3, text: (st.message || 'Filling your tank') + '\u2026', progress: true };
   if (mine && st.state === 'done') return { i: 4, end: 'good', text: st.message || 'Done.' };
   if (mine && st.state === 'error') return { i: 3, end: 'bad', text: st.message || 'Error at the station.' };
@@ -1622,7 +1693,7 @@ function renderFf() {
   const g = ffStage(r, stt, sid);
   const autoSt = !!(((data.stations[sid] || {}).info || {}).auto), stepLi = $('ffSteps').children;
   stepLi[0].textContent = autoSt ? 'Request sent to the station' : 'Request sent to the station operator';
-  stepLi[1].textContent = autoSt ? 'Station starts automatically: Valve 2 opens, then closes after 2 L' : 'Operator confirmed: Valve 2 opens, then closes after 2 L';
+  stepLi[1].textContent = autoSt ? 'Station starts automatically: Valve 2 opens and stays open' : 'Operator confirmed: Valve 2 opens and stays open';
   $('ffReqTitle').textContent = stName(sid) + ' \u00B7 ' + (r.truckName || r.truck);
   $('ffReqAge').textContent = ago(r.t);
   [...$('ffSteps').children].forEach((li, n) => {
