@@ -3,6 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light">
 <title>AquaDock</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -10,7 +11,7 @@
 <style>
 /* Layout: header bar, then a trucks column (tanks) beside a station column (status, controls, log). Stacks on phones. */
 :root {
-  --bg: #eaf0f3;
+  --bg: #cfeaf8;
   --surface: #ffffff;
   --surface-2: #f3f7f9;
   --line: #d3dde3;
@@ -27,25 +28,34 @@
   --font: "IBM Plex Sans", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
   --mono: "IBM Plex Mono", ui-monospace, "SF Mono", Menlo, Consolas, monospace;
 }
-@media (prefers-color-scheme: dark) {
-  :root:not([data-theme="light"]) {
-    --bg: #0b1820; --surface: #12232e; --surface-2: #0f1e28; --line: #243947;
-    --fg: #e4eef3; --muted: #8ba3b1; --water: #2aa1d8; --water-2: #7fd0f1;
-    --tank-line: #5c7788; --good: #3ec58b; --warn: #e0a23a; --bad: #ef6b5b;
-    --btn: #e4eef3; --btn-fg: #0b1820; color-scheme: dark;
-  }
-}
-:root[data-theme="dark"] {
-  --bg: #0b1820; --surface: #12232e; --surface-2: #0f1e28; --line: #243947;
-  --fg: #e4eef3; --muted: #8ba3b1; --water: #2aa1d8; --water-2: #7fd0f1;
-  --tank-line: #5c7788; --good: #3ec58b; --warn: #e0a23a; --bad: #ef6b5b;
-  --btn: #e4eef3; --btn-fg: #0b1820; color-scheme: dark;
-}
+/* Light mode only: the site always uses the light colors, even when the phone or computer is set to dark mode. */
+:root { color-scheme: light; }
+
+/* water background: light blue with slow waves and bubbles, behind everything, never blocks clicks */
+.waterbg { position: fixed; inset: 0; z-index: -1; overflow: hidden; pointer-events: none; }
+.waterbg .wave { position: absolute; left: 0; bottom: 0; width: 200%; height: 38vh; min-height: 220px; background-repeat: repeat-x; background-size: 50% 100%; opacity: .55; animation: waterdrift 22s linear infinite; }
+.waterbg .w1 { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1200 200' preserveAspectRatio='none'%3E%3Cpath d='M0 90 C150 40 300 140 450 90 C600 40 750 140 900 90 C1050 40 1125 70 1200 90 V200 H0 Z' fill='%2389cdea'/%3E%3C/svg%3E"); animation-duration: 26s; opacity: .45; }
+.waterbg .w2 { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1200 200' preserveAspectRatio='none'%3E%3Cpath d='M0 110 C200 60 400 160 600 110 C800 60 1000 160 1200 110 V200 H0 Z' fill='%2362b9e0'/%3E%3C/svg%3E"); animation-duration: 18s; animation-direction: reverse; height: 30vh; opacity: .4; }
+.waterbg .w3 { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1200 200' preserveAspectRatio='none'%3E%3Cpath d='M0 130 C120 100 240 160 360 130 C480 100 600 160 720 130 C840 100 960 160 1080 130 C1140 115 1170 125 1200 130 V200 H0 Z' fill='%2340a3d3'/%3E%3C/svg%3E"); animation-duration: 12s; height: 22vh; opacity: .35; }
+@keyframes waterdrift { from { transform: translateX(0); } to { transform: translateX(-50%); } }
+.waterbg .bub { position: absolute; bottom: -30px; border-radius: 50%; background: rgba(255,255,255,.45); border: 1px solid rgba(255,255,255,.7); animation: bubrise linear infinite; }
+@keyframes bubrise { 0% { transform: translateY(0) translateX(0); opacity: 0; } 12% { opacity: .9; } 100% { transform: translateY(-105vh) translateX(24px); opacity: 0; } }
+/* yellow duck swimming across the water (click it to hear it quack) */
+.waterbg .duck { pointer-events: auto; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.waterbg .duck:focus-visible { outline: 2px solid var(--water); outline-offset: 4px; border-radius: 12px; }
+.waterbg .duck svg.hop { animation: duckhop .55s ease-out; }
+@keyframes duckhop { 0% { transform: translateY(0) scale(1); } 30% { transform: translateY(-22px) scale(1.12, .92) rotate(-8deg); } 60% { transform: translateY(-4px) scale(.96, 1.06) rotate(5deg); } 100% { transform: translateY(0) scale(1); } }
+.waterbg .duck { position: absolute; left: -110px; bottom: 11vh; width: 84px; animation: duckswim 55s linear infinite; }
+.waterbg .duck svg { display: block; width: 100%; height: auto; overflow: visible; animation: duckbob 2.4s ease-in-out infinite; transform-origin: 50% 80%; }
+@keyframes duckswim { from { transform: translateX(0); } to { transform: translateX(calc(100vw + 220px)); } }
+@keyframes duckbob { 0%, 100% { transform: translateY(0) rotate(-2deg); } 50% { transform: translateY(-6px) rotate(2deg); } }
+@media (prefers-reduced-motion: reduce) { .waterbg .duck { animation: none; left: 12%; } .waterbg .duck svg { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .waterbg .wave, .waterbg .bub { animation: none; } .waterbg .bub { display: none; } }
 
 * { box-sizing: border-box; }
 [hidden] { display: none !important; }
 body {
-  margin: 0; background: var(--bg); color: var(--fg); font-family: var(--font); font-size: 15px; line-height: 1.45;
+  margin: 0; background: linear-gradient(180deg, #e3f4fc 0%, #cfeaf8 45%, #b4dcf1 100%) fixed; color: var(--fg); font-family: var(--font); font-size: 15px; line-height: 1.45;
   padding-left: max(16px, env(safe-area-inset-left, 0px));
   padding-right: max(16px, env(safe-area-inset-right, 0px));
   padding-block: 16px 40px;
@@ -183,13 +193,47 @@ a, .linkbtn { color: var(--water); cursor: pointer; background: none; border: 0;
 .filters select { background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; color: var(--fg); font: inherit; }
 .filters input { flex: 1 1 160px; }
 #auditList, #userList { list-style: none; margin: 0; padding: 0; }
-#auditList li { display: grid; grid-template-columns: 150px minmax(0,1fr) auto; gap: 2px 14px; padding: 9px 0; border-top: 1px solid var(--line); font-size: 13.5px; align-items: baseline; }
-#auditList li:first-child, #userList li:first-child { border-top: 0; }
-#auditList .when { color: var(--muted); font-size: 12px; }
-#auditList .what b { font-weight: 600; }
-#auditList .det { color: var(--muted); display: block; overflow-wrap: anywhere; }
-#auditList .res.ok { color: var(--good); } #auditList .res.bad { color: var(--bad); }
-@media (max-width: 640px) { #auditList li { grid-template-columns: minmax(0,1fr) auto; } #auditList .when { grid-column: 1 / -1; } }
+#userList li:first-child { border-top: 0; }
+/* audit trail */
+.astats { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 10px; margin: 2px 0 14px; }
+.astat { background: var(--surface-2); border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.astat b { font-family: var(--mono); font-size: 22px; font-weight: 500; letter-spacing: -.02em; line-height: 1.1; }
+.astat span { font-size: 11.5px; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); font-weight: 500; }
+.astat.bad b { color: var(--bad); }
+.achips { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 10px; }
+.achip { background: var(--surface); border: 1px solid var(--line); border-radius: 999px; padding: 4px 12px; font-size: 13px; color: var(--muted); cursor: pointer; }
+.achip:hover { color: var(--fg); border-color: var(--tank-line); }
+.achip.on { background: var(--btn); color: var(--btn-fg); border-color: var(--btn); }
+#auditList { border: 1px solid var(--line); border-radius: 10px; overflow: hidden; background: var(--surface); }
+#auditList li { display: grid; grid-template-columns: 4px minmax(0,1fr) auto; gap: 0 14px; padding: 0 14px 0 0; border-top: 1px solid var(--line); font-size: 13.5px; align-items: stretch; }
+#auditList li:first-child { border-top: 0; }
+#auditList li.day { display: block; padding: 7px 14px; background: var(--surface-2); color: var(--muted); font-size: 11.5px; letter-spacing: .08em; text-transform: uppercase; font-weight: 600; }
+#auditList li.row:hover { background: var(--surface-2); }
+#auditList .bar2 { background: var(--tank-line); }
+#auditList li.k-access .bar2 { background: var(--water); }
+#auditList li.k-cmd .bar2 { background: var(--good); }
+#auditList li.k-station .bar2 { background: var(--warn); }
+#auditList li.k-admin .bar2 { background: #8a63d2; }
+#auditList li.k-fail .bar2 { background: var(--bad); }
+#auditList .what { padding: 10px 0; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+#auditList .title { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; }
+#auditList .title b { font-weight: 600; }
+#auditList .by { color: var(--muted); font-size: 13px; }
+#auditList .det { color: var(--muted); font-size: 13px; overflow-wrap: anywhere; }
+#auditList .side { padding: 10px 0; display: flex; flex-direction: column; align-items: flex-end; gap: 4px; justify-content: center; }
+#auditList .when { color: var(--muted); font-size: 12px; white-space: nowrap; }
+#auditList .res { font-size: 11px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; padding: 2px 9px; border-radius: 999px; border: 1px solid currentColor; }
+#auditList .res.ok { color: var(--good); } #auditList .res.bad { color: var(--bad); background: color-mix(in srgb, var(--bad) 12%, transparent); }
+.kind { font-size: 10.5px; font-weight: 600; letter-spacing: .07em; text-transform: uppercase; padding: 1px 7px; border-radius: 6px; background: var(--surface-2); border: 1px solid var(--line); color: var(--muted); }
+.kind.k-access { color: var(--water); } .kind.k-cmd { color: var(--good); } .kind.k-station { color: var(--warn); } .kind.k-admin { color: #8a63d2; } .kind.k-fail { color: var(--bad); }
+#aPager { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; margin-top: 12px; font-size: 13px; color: var(--muted); }
+#aPager .pg { display: flex; gap: 4px; flex-wrap: wrap; align-items: center; }
+#aPager button { background: var(--surface); border: 1px solid var(--line); border-radius: 8px; min-width: 34px; padding: 5px 10px; cursor: pointer; font-size: 13px; color: var(--fg); }
+#aPager button:hover:not(:disabled) { border-color: var(--tank-line); }
+#aPager button.on { background: var(--btn); color: var(--btn-fg); border-color: var(--btn); }
+#aPager button:disabled { opacity: .4; cursor: not-allowed; }
+#aPager select { background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 4px 8px; font: inherit; color: var(--fg); }
+@media (max-width: 640px) { #auditList li.row { grid-template-columns: 4px minmax(0,1fr); } #auditList .side { grid-column: 2; flex-direction: row; justify-content: space-between; align-items: center; padding: 0 0 10px; } }
 #userList li { display: grid; grid-template-columns: minmax(0,1fr) auto; gap: 6px 14px; padding: 12px 0; border-top: 1px solid var(--line); align-items: center; font-size: 13.5px; }
 #userList .sub { color: var(--muted); font-size: 12.5px; }
 #userList .acts { display: flex; gap: 6px; flex-wrap: wrap; }
@@ -221,6 +265,7 @@ a, .linkbtn { color: var(--water); cursor: pointer; background: none; border: 0;
 </style>
 </head>
 <body>
+<div class="waterbg"><div class="wave w1"></div><div class="wave w2"></div><div class="wave w3"></div><div class="duck" id="duck" role="button" tabindex="0" aria-label="Yellow duck. Click to hear it quack"><svg viewBox="0 0 120 90" xmlns="http://www.w3.org/2000/svg"><ellipse cx="58" cy="80" rx="52" ry="7" fill="#ffffff" opacity=".45"/><ellipse cx="62" cy="80" rx="34" ry="4" fill="#ffffff" opacity=".5"/><path d="M12 52 C12 70 30 78 56 78 C84 78 100 68 100 52 C100 44 92 40 84 42 C74 44 40 44 28 38 C18 36 12 44 12 52 Z" fill="#ffd43b"/><path d="M12 52 C10 44 14 36 24 36 C18 42 18 50 24 58 C18 58 13 56 12 52 Z" fill="#f2b705"/><circle cx="86" cy="30" r="19" fill="#ffd43b"/><path d="M101 28 C112 26 118 30 118 33 C118 37 110 38 101 36 Z" fill="#ff8a1f"/><path d="M101 33 C108 33 114 33 117 33" stroke="#d96c00" stroke-width="1.5" fill="none"/><circle cx="90" cy="25" r="3.2" fill="#1b2a35"/><circle cx="91" cy="24" r="1" fill="#fff"/><path d="M44 52 C52 44 74 46 78 56 C70 66 50 66 44 52 Z" fill="#f2b705"/></svg></div><i class="bub" style="left:6%;width:10px;height:10px;animation-duration:16s;animation-delay:-2s"></i><i class="bub" style="left:14%;width:16px;height:16px;animation-duration:22s;animation-delay:-9s"></i><i class="bub" style="left:23%;width:8px;height:8px;animation-duration:14s;animation-delay:-5s"></i><i class="bub" style="left:33%;width:12px;height:12px;animation-duration:19s;animation-delay:-12s"></i><i class="bub" style="left:46%;width:18px;height:18px;animation-duration:24s;animation-delay:-3s"></i><i class="bub" style="left:57%;width:9px;height:9px;animation-duration:15s;animation-delay:-8s"></i><i class="bub" style="left:66%;width:14px;height:14px;animation-duration:21s;animation-delay:-14s"></i><i class="bub" style="left:77%;width:10px;height:10px;animation-duration:17s;animation-delay:-1s"></i><i class="bub" style="left:86%;width:17px;height:17px;animation-duration:25s;animation-delay:-10s"></i><i class="bub" style="left:94%;width:8px;height:8px;animation-duration:13s;animation-delay:-6s"></i></div>
 <div class="wrap">
 
 <section id="connect" hidden>
@@ -346,9 +391,9 @@ a, .linkbtn { color: var(--water); cursor: pointer; background: none; border: 0;
       <div class="head"><h2 id="ffReqTitle">My request</h2><span class="hint mono" id="ffReqAge"></span></div>
       <ol class="steps" id="ffSteps">
         <li>Request sent to the station operator</li>
-        <li>Operator confirmed: Valve 2 opens, then closes after 2 L</li>
+        <li>Operator confirmed: Valve 2 opens and stays open</li>
         <li>Truck arrives: scan your RFID card</li>
-        <li>Valve 1 and the pump fill your tank</li>
+        <li>Valve 1 and the pump fill your tank (up to 3 L, or until the float says FULL)</li>
         <li>Done</li>
       </ol>
       <p class="ffbig" id="ffMsg"></p>
@@ -411,6 +456,8 @@ a, .linkbtn { color: var(--water); cursor: pointer; background: none; border: 0;
       <span class="hint" id="adminHint"></span>
     </div>
     <div id="auditView">
+      <div class="astats" id="aStats"></div>
+      <div class="achips" id="aChips"></div>
       <div class="filters">
         <select id="aFilter" aria-label="Filter"><option value="all">All activity</option><option value="access">Sign-ins and accounts</option><option value="cmd">Dashboard commands</option><option value="station">Station events</option><option value="admin">Admin changes</option><option value="fail">Rejected or failed</option></select>
         <input id="aSearch" type="search" placeholder="Search name or detail" aria-label="Search">
@@ -418,6 +465,7 @@ a, .linkbtn { color: var(--water); cursor: pointer; background: none; border: 0;
       </div>
       <ul id="auditList"></ul>
       <p class="empty" id="noAudit" hidden>Nothing recorded yet.</p>
+      <div id="aPager" hidden></div>
     </div>
     <div id="usersView" hidden>
       <ul id="userList"></ul>
@@ -668,7 +716,7 @@ function makeDemo(opts) {
     if (!job) { if (o.auto) autoNext(o); return; }
     const now = Date.now();
     if (job.phase === 'release') {                       /* Confirm: Valve 2 opens */
-      if (now - job.t0 > 1500) { job.phase = 'armed'; job.t0 = now; status.state = 'armed'; status.message = 'Valve 2 closed. Scan the truck card'; status.truck = ''; }
+      if (now - job.t0 > 1500) { job.phase = 'armed'; job.t0 = now; status.state = 'armed'; status.message = 'Valve 2 is open. Scan the truck card'; status.truck = ''; }
     } else if (job.phase === 'armed') {
       if (now - job.t0 > 600000) { finishReq(o, 'expired', 'Truck did not scan in time'); ready(o); }
     } else if (job.phase === 'filling') {
@@ -1067,22 +1115,92 @@ function filteredAudit() {
   const f = $('aFilter').value, q = $('aSearch').value.trim().toLowerCase();
   return auditRows.filter((e) => (f === 'all' || GROUPS[f](e)) && (!q || ((e.name || '') + ' ' + (e.detail || '') + ' ' + (ACTION_LABEL[e.action] || e.action)).toLowerCase().includes(q)));
 }
-function renderAudit() {
+const KIND_LABEL = { access: 'Account', cmd: 'Command', station: 'Station', admin: 'Admin' };
+function auditKind(e) {
+  if (e.ok === false) return 'fail';
+  if (GROUPS.admin(e)) return 'admin';
+  if (GROUPS.access(e)) return 'access';
+  if (GROUPS.station(e)) return 'station';
+  return 'cmd';
+}
+function dayLabel(t) {
+  const d = new Date(t), n = new Date(), y = new Date(n.getTime() - 864e5);
+  const same = (a, b) => a.getFullYear() === b.getFullYear() && a.getMonth() === b.getMonth() && a.getDate() === b.getDate();
+  if (same(d, n)) return 'Today'; if (same(d, y)) return 'Yesterday';
+  return d.toLocaleDateString([], { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' });
+}
+function renderAuditChrome(rows) {
+  const stats = $('aStats'); stats.textContent = '';
+  const today = rows.filter((e) => e.t && dayLabel(e.t) === 'Today').length;
+  const bad = rows.filter((e) => e.ok === false).length;
+  const st = rows.filter((e) => e.role === 'station').length;
+  [['Events shown', rows.length, ''], ['Today', today, ''], ['Station events', st, ''], ['Rejected', bad, bad ? 'bad' : '']].forEach(([l, v, c]) => {
+    const d = document.createElement('div'); d.className = 'astat ' + c;
+    const b = document.createElement('b'); b.textContent = v; const sp = document.createElement('span'); sp.textContent = l;
+    d.append(b, sp); stats.appendChild(d);
+  });
+  const chips = $('aChips'); chips.textContent = '';
+  [['all', 'All'], ['access', 'Accounts'], ['cmd', 'Commands'], ['station', 'Station'], ['admin', 'Admin'], ['fail', 'Rejected']].forEach(([v, l]) => {
+    const c = document.createElement('button'); c.type = 'button'; c.className = 'achip' + ($('aFilter').value === v ? ' on' : ''); c.textContent = l;
+    c.addEventListener('click', () => { $('aFilter').value = v; renderAudit(true); });
+    chips.appendChild(c);
+  });
+}
+let auditPage = 0, auditPerPage = 10;
+function renderAuditPager(total) {
+  const pager = $('aPager'); pager.textContent = '';
+  const pages = Math.max(1, Math.ceil(total / auditPerPage));
+  pager.hidden = total <= 0;
+  if (total <= 0) return;
+  const info = document.createElement('span');
+  info.textContent = 'Showing ' + (auditPage * auditPerPage + 1) + ' to ' + Math.min(total, (auditPage + 1) * auditPerPage) + ' of ' + total;
+  const pg = document.createElement('div'); pg.className = 'pg';
+  const go = (n) => { auditPage = Math.min(pages - 1, Math.max(0, n)); renderAudit(); $('auditList').scrollIntoView({ block: 'nearest' }); };
+  const mk = (label, n, dis, on) => { const b = document.createElement('button'); b.type = 'button'; b.textContent = label; b.disabled = !!dis; if (on) { b.className = 'on'; b.setAttribute('aria-current', 'page'); } b.addEventListener('click', () => go(n)); pg.appendChild(b); };
+  mk('Prev', auditPage - 1, auditPage === 0);
+  const nums = new Set([0, pages - 1, auditPage - 1, auditPage, auditPage + 1]);
+  let last = -1;
+  [...nums].filter((n) => n >= 0 && n < pages).sort((a, b) => a - b).forEach((n) => {
+    if (last >= 0 && n - last > 1) { const d = document.createElement('span'); d.textContent = '\u2026'; pg.appendChild(d); }
+    mk(String(n + 1), n, false, n === auditPage); last = n;
+  });
+  mk('Next', auditPage + 1, auditPage >= pages - 1);
+  const sel = document.createElement('select'); sel.setAttribute('aria-label', 'Rows per page');
+  [10, 25, 50].forEach((n) => { const o = document.createElement('option'); o.value = n; o.textContent = n + ' per page'; sel.appendChild(o); });
+  sel.value = auditPerPage; sel.addEventListener('change', () => { auditPerPage = Number(sel.value); auditPage = 0; renderAudit(); });
+  pager.append(info, pg, sel);
+}
+function renderAudit(resetPage) {
+  if (resetPage === true) auditPage = 0;
   const ul = $('auditList'); ul.textContent = '';
   const rows = filteredAudit();
+  const maxPage = Math.max(0, Math.ceil(rows.length / auditPerPage) - 1);
+  if (auditPage > maxPage) auditPage = maxPage;
   $('noAudit').hidden = rows.length > 0;
-  rows.forEach((e) => {
-    const li = document.createElement('li');
-    const when = document.createElement('span'); when.className = 'when mono'; when.textContent = fmtTime(e.t);
-    const what = document.createElement('span'); what.className = 'what';
+  renderAuditChrome(rows);
+  renderAuditPager(rows.length);
+  let lastDay = '';
+  rows.slice(auditPage * auditPerPage, (auditPage + 1) * auditPerPage).forEach((e) => {
+    const dl = e.t ? dayLabel(e.t) : 'Unknown date';
+    if (dl !== lastDay) { lastDay = dl; const h = document.createElement('li'); h.className = 'day'; h.textContent = dl; ul.appendChild(h); }
+    const k = auditKind(e);
+    const li = document.createElement('li'); li.className = 'row k-' + k;
+    const bar = document.createElement('span'); bar.className = 'bar2';
+    const what = document.createElement('div'); what.className = 'what';
+    const title = document.createElement('div'); title.className = 'title';
     const b = document.createElement('b'); b.textContent = ACTION_LABEL[e.action] || e.action;
-    what.append(b);
-    const who = e.role === 'station' ? (e.name ? 'requested by ' + e.name : '') : (e.name || 'unknown');
-    if (who) what.append(document.createTextNode(' · ' + who + ' '));
-    if (e.role === 'station') what.append(badge('station', 'station')); else if (e.role === 'admin') what.append(badge('admin', 'admin'));
+    const kd = document.createElement('span'); kd.className = 'kind k-' + (k === 'fail' ? auditKind(Object.assign({}, e, { ok: true })) : k); kd.textContent = KIND_LABEL[auditKind(Object.assign({}, e, { ok: true }))];
+    title.append(b, kd);
+    what.append(title);
+    const who = e.role === 'station' ? (e.name ? 'requested by ' + e.name : '') : (e.name || 'unknown') + (e.role && e.role !== 'station' ? ' · ' + e.role : '');
+    if (who) { const w = document.createElement('span'); w.className = 'by'; w.textContent = who; what.append(w); }
     if (e.detail) { const d = document.createElement('span'); d.className = 'det'; d.textContent = e.detail; what.append(d); }
+    const side = document.createElement('div'); side.className = 'side';
+    const when = document.createElement('span'); when.className = 'when mono'; when.textContent = e.t ? new Date(e.t).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' }) : '';
+    when.title = fmtTime(e.t);
     const res = document.createElement('span'); res.className = 'res ' + (e.ok === false ? 'bad' : 'ok'); res.textContent = e.ok === false ? 'Rejected' : 'OK';
-    li.append(when, what, res); ul.appendChild(li);
+    side.append(when, res);
+    li.append(bar, what, side); ul.appendChild(li);
   });
 }
 function renderUsers() {
@@ -1137,8 +1255,8 @@ function setAdminTab(t) {
 }
 $('tabAudit').addEventListener('click', () => setAdminTab('audit'));
 $('tabUsers').addEventListener('click', () => setAdminTab('users'));
-$('aFilter').addEventListener('change', renderAudit);
-$('aSearch').addEventListener('input', renderAudit);
+$('aFilter').addEventListener('change', () => renderAudit(true));
+$('aSearch').addEventListener('input', () => renderAudit(true));
 $('aExport').addEventListener('click', () => {
   const q = (v) => '"' + String(v == null ? '' : v).replace(/"/g, '""') + '"';
   const lines = [['time', 'who', 'role', 'action', 'detail', 'result'].join(',')].concat(filteredAudit().map((e) => [q(e.t ? new Date(e.t).toISOString() : ''), q(e.name), q(e.role), q(ACTION_LABEL[e.action] || e.action), q(e.detail), q(e.ok === false ? 'rejected' : 'ok')].join(',')));
@@ -1434,7 +1552,7 @@ function renderReq() {
   if (fresh.length) notifyOperator(fresh[fresh.length - 1], fresh.length);
   $('reqAge').textContent = queue.length ? queue.length + ' waiting' : '';
   $('reqText').textContent = cur
-    ? 'Serving ' + (cur.name || 'a firefighter') + ' (' + (cur.truckName || cur.truck) + '). ' + (st.state === 'armed' ? 'Valve 2 finished and closed. Waiting for the RFID scan.' : (st.message || ''))
+    ? 'Serving ' + (cur.name || 'a firefighter') + ' (' + (cur.truckName || cur.truck) + '). ' + (st.state === 'armed' ? 'Valve 2 is open. Waiting for the RFID scan.' : (st.message || ''))
     : cancelledOpen ? 'A firefighter cancelled, but the station is still waiting for a card scan. Press \u201CStop now\u201D to close Valve 2.'
     : auto ? 'Automatic mode: the station starts the next truck by itself.' : 'No truck is being served. Confirm the first request below.';
   $('reqActs').hidden = !queue.length || auto;
@@ -1559,10 +1677,10 @@ function ffStage(r, st, sid) {
   if (S === 'declined') return { i: 0, end: 'bad', text: 'The operator declined this request. Pick another station or try again.' };
   if (S === 'cancelled') return { i: 0, end: 'bad', text: r.note ? 'Cancelled: ' + r.note + '.' : 'This request was cancelled.' };
   if (S === 'expired') return { i: 2, end: 'bad', text: 'Time ran out before the RFID card was scanned. Send a new request.' };
-  if (S === 'failed') return { i: 3, end: 'bad', text: 'The refill stopped: ' + (r.note || 'error') + '. ' + fmtL(r.givenL) + ' delivered.' };
+  if (S === 'failed') return { i: /^Valve 2/.test(r.note || '') ? 1 : 3, end: 'bad', text: 'The refill stopped: ' + (r.note || 'error') + '. ' + fmtL(r.givenL) + ' delivered.' };
   if (S === 'completed') return { i: 4, end: 'good', text: 'Done. ' + fmtL(r.givenL) + ' delivered' + (r.note ? ' (' + r.note + ')' : '') + '.' };
   /* approved: the station's own state tells how far it is */
-  if (st.state === 'armed') return { i: 2, text: 'Valve 2 delivered its water and closed by itself. Scan your RFID card now to start Valve 1 and the pump.', tone: 'good', cancel: true };
+  if (st.state === 'armed') return { i: 2, text: 'Valve 2 is open. Scan your RFID card now to start Valve 1 and the pump. It stops at 3 L or when your tank is full.', tone: 'good', cancel: true };
   if (mine && ['starting', 'filling', 'draining'].includes(st.state)) return { i: 3, text: (st.message || 'Filling your tank') + '\u2026', progress: true };
   if (mine && st.state === 'done') return { i: 4, end: 'good', text: st.message || 'Done.' };
   if (mine && st.state === 'error') return { i: 3, end: 'bad', text: st.message || 'Error at the station.' };
@@ -1622,7 +1740,7 @@ function renderFf() {
   const g = ffStage(r, stt, sid);
   const autoSt = !!(((data.stations[sid] || {}).info || {}).auto), stepLi = $('ffSteps').children;
   stepLi[0].textContent = autoSt ? 'Request sent to the station' : 'Request sent to the station operator';
-  stepLi[1].textContent = autoSt ? 'Station starts automatically: Valve 2 opens, then closes after 2 L' : 'Operator confirmed: Valve 2 opens, then closes after 2 L';
+  stepLi[1].textContent = autoSt ? 'Station starts automatically: Valve 2 opens and stays open' : 'Operator confirmed: Valve 2 opens and stays open';
   $('ffReqTitle').textContent = stName(sid) + ' \u00B7 ' + (r.truckName || r.truck);
   $('ffReqAge').textContent = ago(r.t);
   [...$('ffSteps').children].forEach((li, n) => {
@@ -1677,6 +1795,39 @@ $('ffScan').addEventListener('click', async () => { const { r, sid } = myReq(); 
 (function boot() {
   const c = loadCfg();
   if (c && c.dbUrl && c.apiKey) start(c); else showConnect();
+})();
+</script>
+<script>
+/* Duck: click (or Enter / Space) = it hops and quacks. The sound is made live with the Web Audio API, so there is no sound file. */
+(function () {
+  const duck = document.getElementById('duck'); if (!duck) return;
+  let ctx = null;
+  function oneQuack(t0, pitch, len) {
+    const out = ctx.createGain(); out.gain.setValueAtTime(0.0001, t0);
+    out.gain.exponentialRampToValueAtTime(0.55, t0 + 0.015); out.gain.exponentialRampToValueAtTime(0.0001, t0 + len);
+    const bp = ctx.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.setValueAtTime(1500 * pitch, t0); bp.frequency.exponentialRampToValueAtTime(900 * pitch, t0 + len); bp.Q.value = 2.6;
+    const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 3200;
+    [['sawtooth', 1], ['square', 1.012]].forEach(([type, det]) => {
+      const o = ctx.createOscillator(); o.type = type;
+      o.frequency.setValueAtTime(560 * pitch * det, t0); o.frequency.exponentialRampToValueAtTime(300 * pitch * det, t0 + len);
+      const g = ctx.createGain(); g.gain.value = type === 'square' ? 0.35 : 0.7;
+      o.connect(g); g.connect(bp); o.start(t0); o.stop(t0 + len + 0.02);
+    });
+    bp.connect(lp); lp.connect(out); out.connect(ctx.destination);
+  }
+  function quack() {
+    try {
+      const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return;
+      if (!ctx) ctx = new AC();
+      if (ctx.state === 'suspended') ctx.resume();
+      const t = ctx.currentTime + 0.02, p = 0.92 + Math.random() * 0.2;
+      oneQuack(t, p, 0.16); oneQuack(t + 0.21, p * 0.94, 0.2);      // "kwak kwak"
+    } catch (e) {}
+    const svg = duck.querySelector('svg'); svg.classList.remove('hop'); void svg.getBoundingClientRect(); svg.classList.add('hop');
+    setTimeout(() => svg.classList.remove('hop'), 600);
+  }
+  duck.addEventListener('click', quack);
+  duck.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); quack(); } });
 })();
 </script>
 </body>
